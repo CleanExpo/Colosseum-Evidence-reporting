@@ -538,11 +538,11 @@ function SiteFooter({ onEnter }: { onEnter: Enter }) {
         <div className="ft-brand">
           <a href="#top" className="ft-logo" aria-label="Colosseum home"><ColosseumLogo className="cx-brand-logo" /><span>Colosseum</span></a>
           <p>Evidence reports for mould and indoor-air jobs. Upload the job’s records, get one clear, source-linked report you can stand behind.</p>
-          <ul className="ft-points">
-            <li><FileCheck size={14} />Every line linked to a record</li>
-            <li><CreditCard size={14} />Priced in AUD, no subscription</li>
-            <li><ShieldCheck size={14} />Your judgement stays yours</li>
-          </ul>
+          <blockquote className="ft-manifesto" cite="/">
+            <p><FileCheck size={14} aria-hidden /><span><strong>Every line</strong> <em>linked to a record</em>.</span></p>
+            <p><CreditCard size={14} aria-hidden /><span><strong>Priced in AUD</strong> — <em>no subscription</em>.</span></p>
+            <p><ShieldCheck size={14} aria-hidden /><span><em>Your judgement</em> stays <strong>yours</strong>.</span></p>
+          </blockquote>
         </div>
         {cols.map(c => <div key={c.title} className="ft-col">
           <h5>{c.title}</h5>

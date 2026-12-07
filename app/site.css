@@ -227,9 +227,14 @@
 .ft-logo { display: inline-flex; align-items: center; gap: 12px; color: #fff; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
 .ft-logo .cx-brand-logo { width: 40px; height: auto; }
 .ft-brand p { max-width: 380px; margin: 18px 0 22px; color: #8b93b0; font-size: 15px; line-height: 1.65; }
-.ft-points { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.ft-points li { display: flex; align-items: center; gap: 10px; color: #b7bdd6; font-size: 14px; }
-.ft-points svg { flex: 0 0 auto; padding: 5px; width: 26px; height: 26px; box-sizing: border-box; border-radius: 8px; background: rgb(99 102 241 / 14%); color: #a5b4fc; }
+.ft-manifesto { position: relative; margin: 0; padding: 18px 0 0 22px; border: 0; border-left: 2px solid rgb(165 180 252 / 45%); max-width: 400px; }
+.ft-manifesto::before { content: "\201C"; position: absolute; left: -2px; top: -2px; padding-left: 10px; font-size: 48px; line-height: 1; font-weight: 700; font-style: italic; color: rgb(165 180 252 / 35%); pointer-events: none; user-select: none; }
+.ft-manifesto p { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; color: #c4c9de; font-size: 14.5px; line-height: 1.55; letter-spacing: .01em; }
+.ft-manifesto p:last-child { margin-bottom: 0; }
+.ft-manifesto p span { flex: 1; min-width: 0; }
+.ft-manifesto strong { font-weight: 600; color: #f4f6ff; font-style: normal; }
+.ft-manifesto em { font-style: italic; color: #a8b0cc; }
+.ft-manifesto svg { flex: 0 0 auto; margin-top: 2px; padding: 5px; width: 26px; height: 26px; box-sizing: border-box; border-radius: 8px; background: rgb(99 102 241 / 14%); color: #a5b4fc; }
 .ft-col h5 { margin: 6px 0 18px; color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .ft-col ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .ft-col a, .ft-col button { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: #8b93b0; font: inherit; font-size: 15px; cursor: pointer; transition: color .2s; }
