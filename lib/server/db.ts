@@ -5,8 +5,22 @@ import { env } from '@/lib/server/env'
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
 
+// node-postgres treats sslmode=require as verify-full, which rejects managed databases
+// (DigitalOcean, Supabase, Render) whose certificates are signed by their own CA.
+// Set DATABASE_CA_CERT to that CA (PEM) to verify it; otherwise sslmode=require
+// encrypts without verifying, the way libpq and Prisma's own CLI behave.
+function poolConfig() {
+  const url = new URL(env().DATABASE_URL)
+  const mode = url.searchParams.get('sslmode')
+  const ca = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n').trim()
+  if (!mode || mode === 'disable') return { connectionString: url.toString() }
+  for (const key of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat']) url.searchParams.delete(key)
+  const ssl = ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: mode === 'verify-full' || mode === 'verify-ca' }
+  return { connectionString: url.toString(), ssl }
+}
+
 function createClient() {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: env().DATABASE_URL }) })
+  return new PrismaClient({ adapter: new PrismaPg(poolConfig()) })
 }
 
 // Created on first use, so importing this file never needs a database (for example during `next build`).
