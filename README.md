@@ -1,0 +1,288 @@
+<div align="center">
+
+<img src="public/icon.svg" alt="Colosseum" width="72" height="72" />
+
+# Colosseum
+
+**Evidence reports for mould and indoor-air jobs.**
+
+Colosseum turns a restoration job's records into one evidence report you can explain, line by line. Every finding links back to the source record it came from.
+
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-4169E1?logo=postgresql&logoColor=white)
+![Stripe](https://img.shields.io/badge/Stripe-Checkout-635BFF?logo=stripe&logoColor=white)
+![OpenAI](https://img.shields.io/badge/OpenAI-report_drafts-412991?logo=openai&logoColor=white)
+![pnpm](https://img.shields.io/badge/pnpm-F69220?logo=pnpm&logoColor=white)
+![License](https://img.shields.io/badge/license-TBD-lightgrey)
+
+</div>
+
+---
+
+## Why it exists
+
+After a mould or water-damage job, the records are usually all there: lab certificates, moisture surveys, sampling worksheets, photos, work logs. The hard part is pulling them into one report where each statement can be traced back to a document. Colosseum is a workspace for doing exactly that, built for Australian restorers and the people who have to explain a job afterwards.
+
+It organises evidence. It does not make clearance or health determinations, and that setting stays off.
+
+## Screenshots
+
+| Overview | Timeline |
+|---|---|
+| ![Workspace overview](public/screens/overview.webp) | ![Job timeline](public/screens/timeline.webp) |
+| **Findings & analysis** | **Report** |
+| ![Findings and analysis](public/screens/findings.webp) | ![Evidence report](public/screens/report.webp) |
+
+## Features
+
+**Job workspace**
+- Jobs with client, address, incident date, assignee and status
+- Evidence library per job. Upload PDFs and photos; file contents are checked against the claimed type, so a renamed `.txt` posing as a `.pdf` is rejected
+- Timeline that places dated records in order and flags undated ones
+- Findings with a review status, the records that support them, the records that conflict, the open gap, the question that would close it and who likely holds the answer
+- Before, during and after sampling chart, where each point links to its source worksheet
+- Every dashboard page has its own URL, so refresh, back/forward and shared links all work
+
+**Reports**
+- Report builder that produces a numbered, source-referenced document (executive summary, scope and method, site details, records reviewed, chronology, sampling results, findings and information gaps)
+- "Draft with AI" writes the executive summary, key observations and next steps with OpenAI. Without a key, or if OpenAI is slow or down, it falls back to a plain template draft built from the job data
+- Free draft exports, or professional exports that spend one report credit
+- Print-ready layout through the browser
+
+**Accounts and billing**
+- Email and password sign-up, sign-in, sign out everywhere, password change, password reset by email (Resend) and account deletion
+- Stripe Checkout for credit packs, with webhook and return-page fulfilment that never double-credits a payment
+- Full refunds handled automatically: unspent credits from that payment are taken back and monthly add-ons are switched off
+- Stripe customer portal for receipts and subscriptions
+- Credit ledger and export history on the Billing page
+
+**No-account demo**
+- The public site includes a live demo workspace with fictional sample jobs. It runs entirely in the browser (localStorage) with a simulated checkout, so visitors can try the full flow without signing up
+
+**Built for production**
+- Every env var validated at startup with one clear list of problems
+- Audit log of sign-ins, failed sign-ins, uploads, exports, AI drafts, payments and refunds (never passwords or card details)
+- Consistent JSON errors with an `x-request-id` that matches the server logs
+- Structured JSON logs in production with automatic redaction of secret-looking keys
+- Security headers (HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, COOP) and `no-store` on API responses
+- Rate limiting on login, registration, password change, checkout, uploads and AI drafts
+- `/api/health` endpoint for uptime monitors
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| Styling | Tailwind CSS 4, Base UI, lucide-react |
+| Database | PostgreSQL with Prisma 7 (`@prisma/adapter-pg`) |
+| Auth | Signed JWT sessions with `jose`, bcrypt password hashing, Zod validation |
+| Payments | Stripe Checkout, webhooks and customer portal |
+| AI | OpenAI Responses API (any compatible endpoint via `OPENAI_BASE_URL`) |
+| Email | Resend |
+| Analytics | Vercel Analytics (production only) |
+
+## How it fits together
+
+```
+colosseum/
+├── app/
+│   ├── page.tsx, layout.tsx    Public marketing site + live demo
+│   ├── login, register, forgot-password, reset-password
+│   ├── dashboard/[[...slug]]/  Signed-in workspace (one route, many views)
+│   └── api/
+│       ├── auth/               register, login, logout, me, forgot/reset password
+│       ├── account/            profile, password change, delete, activity log
+│       ├── workspace/          load and sync jobs, records, findings, settings
+│       ├── files/              evidence upload and download
+│       ├── report-draft/       AI or template report narrative
+│       ├── reports/export/     record exports and spend credits
+│       ├── billing/            checkout, confirm, webhook, portal, ledger
+│       └── health/             config and database check
+├── components/                 App shell, marketing site, report document, auth forms
+├── lib/
+│   ├── server/                 env validation, auth, billing, audit, logging, email, file sniffing
+│   ├── report-draft.ts         Draft types and the template fallback
+│   ├── routes.ts               Dashboard URL <-> view mapping
+│   └── demo-data.ts            Fictional sample jobs and pricing
+├── prisma/                     Schema, migrations and seed script
+├── scripts/smoke-test.mjs      End-to-end API smoke test
+└── proxy.ts                    Protects /dashboard
+```
+
+A few design choices worth knowing:
+
+- **Sessions** are a signed JWT in an http-only, SameSite=Lax cookie. Every API route also checks the user against the database, so "sign out everywhere", password changes and deleted accounts end old sessions straight away.
+- **Prices** live in `lib/demo-data.ts` and are created inline on each Checkout Session, so nothing needs setting up in the Stripe dashboard.
+- **Files** are stored in Postgres, which is fine for a pilot. Move them to S3 or R2 before heavy use.
+- **Rate limits** are in memory per server. Swap in Redis (for example Upstash) if you run several instances.
+
+## Getting started
+
+### Requirements
+
+- Node.js 20+
+- pnpm
+- PostgreSQL 14+
+
+### 1. Install
+
+```bash
+git clone <your-repo-url> colosseum
+cd colosseum
+pnpm install          # also generates the Prisma client
+cp .env.example .env
+```
+
+### 2. Start a database
+
+Any Postgres 14+ works. With Docker:
+
+```bash
+docker run --name colosseum-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=colosseum -p 5432:5432 -d postgres:16
+```
+
+### 3. Configure `.env`
+
+Only two values are required to run locally. Everything else is optional and the app tells you what's missing.
+
+| Variable | Required | Default | What it's for |
+|---|---|---|---|
+| `DATABASE_URL` | yes | | Postgres connection string |
+| `JWT_SECRET` | yes | | Signs session cookies. 32+ chars: `openssl rand -base64 48` |
+| `SESSION_DAYS` | no | `7` | How long a sign-in lasts (1 to 90) |
+| `APP_URL` | prod | request origin | Public URL, must be https in production |
+| `STRIPE_SECRET_KEY` | for payments | | `sk_test_...`, `sk_live_...` or a restricted `rk_` key |
+| `STRIPE_WEBHOOK_SECRET` | prod, with Stripe | | `whsec_...` signing secret |
+| `OPENAI_API_KEY` | for AI drafts | | Without it, drafts use the template |
+| `OPENAI_MODEL` | no | `gpt-6.2-sol` | Model for report drafts |
+| `OPENAI_BASE_URL` | no | `https://api.openai.com/v1` | Proxy or compatible endpoint |
+| `OPENAI_TIMEOUT_MS` | no | `60000` | Falls back to the template after this |
+| `AI_DRAFTS_PER_HOUR` | no | `60` | Per workspace |
+| `DEMO_AI_DRAFTS_PER_HOUR` | no | `5` | Per IP on the public demo, `0` turns it off |
+| `RESEND_API_KEY` | for reset emails | | Without it, reset links print in the dev terminal |
+| `EMAIL_FROM` | no | `Colosseum <onboarding@resend.dev>` | Use a verified domain in production |
+| `UPLOAD_MAX_MB` | no | `10` | Largest evidence file (1 to 50) |
+| `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error` |
+
+`.env` is git-ignored. Never commit it.
+
+### 4. Set up the database
+
+```bash
+pnpm db:deploy        # apply migrations
+pnpm db:seed          # optional demo login: demo@colosseum.local / colosseum-demo-2026
+```
+
+### 5. Run it
+
+```bash
+pnpm dev              # http://localhost:3000
+```
+
+| Path | What's there |
+|---|---|
+| `/` | Public site and the no-account demo |
+| `/register` | Create an account (a sample job is added to every new workspace) |
+| `/login` | Sign in |
+| `/dashboard` | The signed-in workspace: `/jobs`, `/reports`, `/billing`, `/settings`, and per job `/jobs/<ref>/evidence`, `timeline`, `findings`, `report` |
+
+If the server prints `Invalid server configuration`, it lists exactly which `.env` values to fix.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Start the dev server |
+| `pnpm build` | Generate the Prisma client and build for production |
+| `pnpm start` | Run the production build |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm check` | Typecheck and build in one go |
+| `pnpm test:api` | Run the API smoke test against a running server |
+| `pnpm db:migrate` | Apply migrations in dev and create new ones |
+| `pnpm db:deploy` | Apply pending migrations (production / CI) |
+| `pnpm db:seed` | Create the demo workspace (refuses to run in production) |
+| `pnpm db:studio` | Browse the database |
+| `pnpm db:reset` | Wipe the local database and re-run migrations |
+| `pnpm db:generate` | Regenerate the Prisma client |
+
+## Testing
+
+With `pnpm dev` running, in a second terminal:
+
+```bash
+pnpm test:api                              # local
+pnpm test:api https://your-staging-url     # any other server
+```
+
+The smoke test creates a throwaway account, runs through health, registration, login, uploads, exports, AI drafts, billing, the webhook, the activity log, password change, logout and account deletion, then cleans up. You should see `All passed`. Stripe and OpenAI checks show `SKIP` until those keys are set.
+
+Before any deploy:
+
+```bash
+pnpm typecheck && pnpm build
+```
+
+### Stripe in test mode
+
+```bash
+stripe listen --forward-to localhost:3000/api/billing/webhook
+```
+
+Copy the `whsec_...` it prints into `STRIPE_WEBHOOK_SECRET`, restart `pnpm dev`, then buy a credit pack on the Billing page with card `4242 4242 4242 4242`. Use `4000 0000 0000 0002` to test a declined card.
+
+The full manual checklist (sign-up, password reset, uploads, exports, payments, refunds) is in [TESTING.md](TESTING.md). Deeper setup notes are in [SETUP.md](SETUP.md).
+
+## API
+
+Every error uses the same shape, and every response carries an `x-request-id` header that also appears in the logs:
+
+```json
+{ "error": "Please sign in", "code": "unauthenticated", "requestId": "4e5d754e-..." }
+```
+
+| Route | Method | What it does |
+|---|---|---|
+| `/api/health` | GET | Config and database check |
+| `/api/auth/register` | POST | Create user and organisation, start session |
+| `/api/auth/login` | POST | Sign in |
+| `/api/auth/logout` | POST | Sign out, `{ everywhere: true }` ends all sessions |
+| `/api/auth/me` | GET | Current user |
+| `/api/auth/forgot-password` | POST | Email a one-time reset link |
+| `/api/auth/reset-password` | GET / POST | Check a reset link, set the new password |
+| `/api/account` | PATCH / POST / DELETE | Update profile, change password, close account |
+| `/api/account/activity` | GET | Recent audit events |
+| `/api/workspace` | GET | Everything the workspace needs |
+| `/api/workspace/sync` | PUT | Save changed jobs, records, findings and settings |
+| `/api/files` | POST | Upload an evidence file |
+| `/api/files/[ref]` | GET | Download a file (own organisation only) |
+| `/api/reports/export` | POST | Record an export, professional spends 1 credit |
+| `/api/report-draft` | POST | AI or template report narrative |
+| `/api/billing` | GET | Credits, ledger, exports, add-ons |
+| `/api/billing/checkout` | POST | Start Stripe Checkout |
+| `/api/billing/confirm` | GET | Fulfil on return from Stripe |
+| `/api/billing/webhook` | POST | Stripe webhook |
+| `/api/billing/portal` | POST | Stripe customer portal |
+
+## Deployment
+
+The app is a standard Next.js server and runs well on Vercel. Any Node host works too.
+
+1. Create a hosted Postgres database (Neon, Supabase, Railway or RDS). Add `?sslmode=require` to the URL for most providers.
+2. Set the environment variables from the table above. In production `APP_URL` must be https, and `STRIPE_WEBHOOK_SECRET` is required when Stripe is on. A bad config stops the server at startup instead of failing later.
+3. Run `pnpm db:deploy` against the production database.
+4. Build with `pnpm build` and start with `pnpm start` (Vercel does both for you).
+5. In Stripe, add a webhook to `https://your-domain/api/billing/webhook` with these events:
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `customer.subscription.deleted`, `charge.refunded`, `invoice.payment_failed`.
+   Turn on the customer portal for the "Receipts & subscriptions" button.
+6. Verify your sending domain in Resend and set `EMAIL_FROM`.
+7. Point an uptime monitor at `/api/health`.
+
+Behind a proxy, make sure it sets `x-forwarded-for` and forwards https so cookies stay Secure.
+
+## License
+
+License to be decided. Until one is added, all rights are reserved by the author.

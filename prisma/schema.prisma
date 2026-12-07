@@ -1,0 +1,243 @@
+// Colosseum database schema (PostgreSQL)
+// Content is scoped to an organisation. Refs (CL-..., DOC-..., F-...) are the ids shown in the app,
+// unique per organisation. Internal ids are cuids.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Organisation {
+  id               String   @id @default(cuid())
+  name             String
+  state            String?
+  workTypes        String[] @default([])
+  credits          Int      @default(0)
+  addons           String[] @default([])
+  stripeCustomerId String?  @unique
+  onboarded        Boolean  @default(false)
+  checklistHidden  Boolean  @default(false)
+  progress         String[] @default([])
+  requested        String[] @default([])
+  reviewed         Json     @default("{}")
+  selectedJobRef   String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  users    User[]
+  jobs     Job[]
+  records  Record[]
+  findings Finding[]
+  exports  ReportExport[]
+  ledger   CreditLedger[]
+  payments Payment[]
+  drafts   ReportDraft[]
+  audit    AuditEvent[]
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String       @unique
+  passwordHash   String
+  name           String
+  jobTitle       String       @default("")
+  role           UserRole     @default(OWNER)
+  tokenVersion   Int          @default(0)
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  lastLoginAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  exports ReportExport[]
+  audit   AuditEvent[]
+
+  @@index([organisationId])
+}
+
+enum UserRole {
+  OWNER
+  MEMBER
+}
+
+model Job {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  ref            String
+  name           String
+  address        String       @default("")
+  client         String       @default("")
+  incidentDate   String       @default("")
+  assigned       String       @default("")
+  description    String       @default("")
+  status         String       @default("Evidence gathering")
+  updatedLabel   String       @default("Just now")
+  isSample       Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  records  Record[]
+  findings Finding[]
+
+  @@unique([organisationId, ref])
+}
+
+model Record {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  ref            String
+  jobRef         String
+  job            Job          @relation(fields: [organisationId, jobRef], references: [organisationId, ref], onDelete: Cascade)
+  name           String
+  type           String
+  date           String
+  size           String
+  status         String       @default("Needs review")
+  excerpt        String?
+  event          Json?
+  mime           String?
+  fileSize       Int?
+  fileData       Bytes?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organisationId, ref])
+  @@index([organisationId, jobRef])
+}
+
+model Finding {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  ref            String
+  jobRef         String
+  job            Job          @relation(fields: [organisationId, jobRef], references: [organisationId, ref], onDelete: Cascade)
+  title          String
+  body           String       @default("")
+  status         String       @default("Not reviewed")
+  support        String[]     @default([])
+  conflict       String[]     @default([])
+  gap            String       @default("")
+  question       String       @default("")
+  holder         String       @default("")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organisationId, ref])
+  @@index([organisationId, jobRef])
+}
+
+model ReportDraft {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  jobRef         String
+  draft          Json
+  source         String
+  model          String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organisationId, jobRef])
+}
+
+model ReportExport {
+  id             String       @id @default(cuid())
+  ref            String
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  jobRef         String
+  jobName        String
+  mode           ExportMode
+  createdById    String?
+  createdBy      User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+
+  @@unique([organisationId, ref])
+}
+
+enum ExportMode {
+  professional
+  free
+}
+
+model CreditLedger {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  kind           LedgerKind
+  label          String
+  credits        Int
+  amountCents    Int?
+  paymentId      String?
+  payment        Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+
+  @@index([organisationId, createdAt])
+}
+
+enum LedgerKind {
+  purchase
+  addon
+  export
+  refund
+}
+
+model Payment {
+  id                    String        @id @default(cuid())
+  organisationId        String
+  organisation          Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  stripeSessionId       String        @unique
+  stripeSubscriptionId  String?       @unique
+  stripePaymentIntentId String?       @unique
+  itemId                String
+  itemName              String
+  credits               Int           @default(0)
+  amountCents           Int
+  currency              String        @default("aud")
+  status                PaymentStatus @default(pending)
+  createdAt             DateTime      @default(now())
+  paidAt                DateTime?
+  refundedAt            DateTime?
+
+  ledger CreditLedger[]
+
+  @@index([organisationId])
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  failed
+  cancelled
+  refunded
+}
+
+// Who did what, when. Kept for support, disputes and security reviews. Never holds passwords or card data.
+model AuditEvent {
+  id             String        @id @default(cuid())
+  organisationId String?
+  organisation   Organisation? @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action         String
+  ip             String?
+  userAgent      String?
+  meta           Json          @default("{}")
+  createdAt      DateTime      @default(now())
+
+  @@index([organisationId, createdAt])
+  @@index([action, createdAt])
+}
+
+// Stripe event ids we have already processed, so a retried webhook is never applied twice.
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+}
