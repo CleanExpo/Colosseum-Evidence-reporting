@@ -5,6 +5,7 @@ import { log } from '@/lib/server/log'
 
 export type AuditAction =
   | 'auth.register' | 'auth.login' | 'auth.login_failed' | 'auth.logout' | 'auth.logout_everywhere'
+  | 'auth.password_reset_requested' | 'auth.password_reset'
   | 'account.profile_updated' | 'account.password_changed' | 'account.deleted'
   | 'file.uploaded' | 'report.exported' | 'report.ai_drafted'
   | 'billing.checkout_started' | 'billing.paid' | 'billing.refunded' | 'billing.addon_cancelled'

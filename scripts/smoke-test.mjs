@@ -137,7 +137,7 @@ async function main() {
 
   // Password change, logout, login
   r = await call('/api/account', { method: 'POST', json: { currentPassword: 'wrong one', newPassword: 'another harbour 8' } })
-  check('password change: wrong current password rejected', r.status === 401)
+  check('password change: wrong current password rejected', r.status === 403 && r.data?.code === 'wrong_password')
   r = await call('/api/account', { method: 'POST', json: { currentPassword: password, newPassword: 'another harbour 8' } })
   check('password change: works', r.status === 200)
   r = await call('/api/auth/logout', { method: 'POST', json: {} })
@@ -147,6 +147,16 @@ async function main() {
   check('login: old password refused', r.status === 401 && r.data?.code === 'bad_credentials')
   r = await call('/api/auth/login', { method: 'POST', json: { email: email.toUpperCase(), password: 'another harbour 8' } })
   check('login: new password works (email not case sensitive)', r.status === 200)
+
+  // Password reset
+  const keep = cookie; cookie = ''
+  r = await call('/api/auth/forgot-password', { method: 'POST', json: { email: `nobody+${Date.now()}@example.com` } })
+  check('forgot password: same answer for unknown email', r.status === 200 && r.data?.ok === true)
+  r = await call('/api/auth/forgot-password', { method: 'POST', json: { email } })
+  check('forgot password: link requested for real account', r.status === 200)
+  r = await call('/api/auth/reset-password?token=not-a-real-token-123456789')
+  check('reset password: bad link rejected', r.status === 410 && r.data?.code === 'reset_link_invalid')
+  cookie = keep
 
   // Clean up
   r = await call('/api/account', { method: 'DELETE', json: { password: 'another harbour 8', confirm: 'DELETE' } })

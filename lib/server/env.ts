@@ -32,6 +32,10 @@ const schema = z.object({
   AI_DRAFTS_PER_HOUR: num(60, 1, 10_000),
   DEMO_AI_DRAFTS_PER_HOUR: num(5, 0, 1_000),
 
+  // Email (optional: without a key, password reset links are printed in the server log in dev)
+  RESEND_API_KEY: opt(z.string().regex(/^re_/, 'must start with re_')),
+  EMAIL_FROM: z.preprocess(blank, z.string().default('Colosseum <onboarding@resend.dev>')),
+
   // Uploads and logging
   UPLOAD_MAX_MB: num(10, 1, 50),
   LOG_LEVEL: z.preprocess(blank, z.enum(['debug', 'info', 'warn', 'error']).default('info')),
@@ -68,6 +72,7 @@ export function features() {
     webhooks: Boolean(e.STRIPE_SECRET_KEY && e.STRIPE_WEBHOOK_SECRET),
     stripeMode: e.STRIPE_SECRET_KEY ? (e.STRIPE_SECRET_KEY.includes('_live_') ? 'live' as const : 'test' as const) : null,
     ai: Boolean(e.OPENAI_API_KEY),
+    email: Boolean(e.RESEND_API_KEY),
   }
 }
 
@@ -81,6 +86,7 @@ export function envSummary() {
     database: e.DATABASE_URL.replace(/\/\/[^@]*@/, '//***@').replace(/\?.*$/, ''),
     payments: f.payments ? `stripe ${f.stripeMode}${f.webhooks ? '' : ' (no webhook secret)'}` : 'off',
     ai: f.ai ? `${e.OPENAI_MODEL}` : 'off (template drafts)',
+    email: f.email ? `resend (${e.EMAIL_FROM})` : 'off (reset links go to the server log)',
     uploadMaxMb: e.UPLOAD_MAX_MB,
     logLevel: e.LOG_LEVEL,
   }

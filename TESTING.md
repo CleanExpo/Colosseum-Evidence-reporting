@@ -66,6 +66,15 @@ Go to http://localhost:3000 and tick these off.
 - [ ] Signed in, open `/login` → sent to `/dashboard`
 - [ ] Open `/app` → redirected to `/dashboard`
 
+**Password and account (Settings page)**
+- [ ] Change password with the wrong current password → "Current password is wrong", you stay signed in
+- [ ] Change it properly → "Password changed"
+- [ ] Recent activity lists your sign-ins, uploads and exports, newest first
+- [ ] Sign out → Forgot password? → enter your email → "Check your email"
+- [ ] Without `RESEND_API_KEY`, the reset link is printed in the `pnpm dev` terminal. Open it, set a new password → signed in on `/dashboard`
+- [ ] Open the same link again → "This link doesn't work any more"
+- [ ] Close account (type DELETE) on a test account → back on the home page, and you can't sign in with it any more
+
 **Dashboard**
 - [ ] Click each sidebar item. The URL changes (`/dashboard/jobs`, `/dashboard/billing`, `/dashboard/jobs/<ref>/timeline` ...)
 - [ ] Refresh on any page → you stay on that page
@@ -104,6 +113,12 @@ Go to http://localhost:3000 and tick these off.
 
 Put your key in `.env` as `OPENAI_API_KEY` and restart. In Report builder press Draft with AI.
 Without a key, or if OpenAI fails or is slow, you still get a template draft and a note saying why.
+
+## 5. Password reset emails
+
+1. Sign up at https://resend.com, create an API key and put it in `.env` as `RESEND_API_KEY`.
+2. Leave `EMAIL_FROM` as is for testing. Resend's test sender only delivers to the email you signed up to Resend with.
+3. For real users, add and verify your domain in Resend, then set `EMAIL_FROM="Colosseum <no-reply@yourdomain.com.au>"`.
 
 ## Handy URLs and tools
 

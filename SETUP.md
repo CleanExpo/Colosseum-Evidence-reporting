@@ -25,6 +25,8 @@ bad config stops the server; in dev it warns and the affected routes answer 503 
 | `OPENAI_TIMEOUT_MS` | no | 60000 | Falls back to the template after this |
 | `AI_DRAFTS_PER_HOUR` | no | 60 | Per workspace |
 | `DEMO_AI_DRAFTS_PER_HOUR` | no | 5 | Per IP on the public demo, 0 turns it off |
+| `RESEND_API_KEY` | for reset emails | | Without it, reset links are printed in the dev terminal |
+| `EMAIL_FROM` | no | Colosseum <onboarding@resend.dev> | Sender for emails. Use a verified domain in production |
 | `UPLOAD_MAX_MB` | no | 10 | Largest evidence file (1 to 50) |
 | `LOG_LEVEL` | no | info | debug, info, warn or error |
 
@@ -107,6 +109,8 @@ appears in the server logs:
 | /api/auth/login | POST | Sign in (rate limited) |
 | /api/auth/logout | POST | Sign out; `{ everywhere: true }` ends all sessions |
 | /api/auth/me | GET | Current user |
+| /api/auth/forgot-password | POST | Email a one-time reset link (same answer whether or not the email exists) |
+| /api/auth/reset-password | GET / POST | Check a reset link / set the new password and sign in |
 | /api/account | PATCH | Update profile |
 | /api/account | POST | Change password (signs out other devices) |
 | /api/account | DELETE | Close account `{ password, confirm: "DELETE" }`. A sole user takes the workspace with them |

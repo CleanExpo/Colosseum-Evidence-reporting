@@ -37,7 +37,7 @@ export const POST = handle(async (request: Request) => {
   rateLimit(`pw:${user.id}:${clientIp(request)}`, 8, 15 * 60 * 1000)
   const body = await readJson(request, Password)
   const full = await db.user.findUniqueOrThrow({ where: { id: user.id } })
-  if (!(await checkPassword(body.currentPassword, full.passwordHash))) throw new HttpError(401, 'Current password is wrong', 'wrong_password')
+  if (!(await checkPassword(body.currentPassword, full.passwordHash))) throw new HttpError(403, 'Current password is wrong', 'wrong_password')
   if (body.currentPassword === body.newPassword) throw new HttpError(422, 'Pick a password you haven’t used here before', 'same_password')
   const problem = passwordProblem(body.newPassword, { email: full.email, name: full.name })
   if (problem) throw new HttpError(422, problem, 'weak_password')
@@ -54,7 +54,7 @@ export const DELETE = handle(async (request: Request) => {
   rateLimit(`del:${user.id}`, 5, 15 * 60 * 1000)
   const body = await readJson(request, Delete)
   const full = await db.user.findUniqueOrThrow({ where: { id: user.id } })
-  if (!(await checkPassword(body.password, full.passwordHash))) throw new HttpError(401, 'Password is wrong', 'wrong_password')
+  if (!(await checkPassword(body.password, full.passwordHash))) throw new HttpError(403, 'Password is wrong', 'wrong_password')
 
   const others = await db.user.count({ where: { organisationId: user.organisationId, id: { not: user.id } } })
   const otherOwners = await db.user.count({ where: { organisationId: user.organisationId, id: { not: user.id }, role: 'OWNER' } })

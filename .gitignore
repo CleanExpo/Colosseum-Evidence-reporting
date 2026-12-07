@@ -29,4 +29,11 @@ next-env.d.ts
 
 # prisma client
 /lib/generated
+
+# local scratch
+.DS_Store
+.video-review/
 .screens-update.tar
+screens.tar
+
+.backup-before-sync.tgz

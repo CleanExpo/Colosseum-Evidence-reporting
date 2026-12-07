@@ -82,22 +82,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const err = (k: keyof typeof form) => errors[k]?.trim() ? <span className="auth-field-err" id={`${k}-err`} aria-hidden="true">{errors[k]}</span> : null
   const inv = (k: keyof typeof form) => ({ name: k, 'aria-invalid': errors[k] ? true : undefined, 'aria-describedby': errors[k]?.trim() ? `${k}-err` : undefined })
 
-  return <main className="auth">
-    <section className="auth-side" aria-hidden={false}>
-      <Link href="/" className="auth-brand"><ColosseumLogo className="auth-logo" /><span>Colosseum</span></Link>
-      <div className="auth-pitch">
-        <h2>{register ? <>Your first evidence report, <em>this week.</em></> : <>Welcome back. <em>Your jobs are where you left them.</em></>}</h2>
-        <ul>
-          <li><Check size={16} />Every record for a job on one timeline</li>
-          <li><Check size={16} />Findings tied to the records behind them</li>
-          <li><Check size={16} />Free watermarked drafts, any time</li>
-          <li><Check size={16} />{formatMoney(PRO_PACK.price)} for {PRO_PACK.credits} professional reports. No subscription.</li>
-        </ul>
-      </div>
-      <p className="auth-side-foot">Built for Australian restorers · mould and indoor-air jobs</p>
-    </section>
-    <section className="auth-main">
-      <Link href="/" className="auth-back" aria-label="Back to the home page"><span className="auth-back-ic"><ArrowLeft size={16} /></span>Back to home</Link>
+  return <AuthShell heading={register ? <>Your first evidence report, <em>this week.</em></> : <>Welcome back. <em>Your jobs are where you left them.</em></>}>
       <form className="auth-card" onSubmit={submit} noValidate>
         <Link href="/" className="auth-brand mobile"><ColosseumLogo className="auth-logo" /><span>Colosseum</span></Link>
         <h1>{register ? 'Create your account' : 'Sign in'}</h1>
@@ -111,7 +96,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           <label><span>Your role <span className="auth-opt">optional</span></span><input autoComplete="organization-title" value={form.jobTitle} onChange={set('jobTitle')} placeholder="Senior restoration technician" /></label>
         </>}
         <label>Email<input {...inv('email')} required type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="you@business.com.au" />{err('email')}</label>
-        <label>Password
+        <label><span className="auth-label-row">Password{!register && <Link href="/forgot-password" className="auth-forgot">Forgot password?</Link>}</span>
           <span className="auth-pass"><input {...inv('password')} required type={show ? 'text' : 'password'} autoComplete={register ? 'new-password' : 'current-password'} minLength={register ? 8 : undefined} value={form.password} onChange={set('password')} placeholder={register ? 'At least 8 characters' : ''} />
             <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button></span>
           {err('password')}
@@ -121,6 +106,28 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         <p className="auth-fine"><LockKeyhole size={13} />Passwords are hashed. Sessions use a secure, http-only cookie.</p>
         <Link href="/#tour" className="auth-demo">Just looking? Try the live demo without an account</Link>
       </form>
+  </AuthShell>
+}
+
+// Shared two-column layout for sign in, sign up and password reset.
+export function AuthShell({ heading, children }: { heading: React.ReactNode; children: React.ReactNode }) {
+  return <main className="auth">
+    <section className="auth-side" aria-hidden={false}>
+      <Link href="/" className="auth-brand"><ColosseumLogo className="auth-logo" /><span>Colosseum</span></Link>
+      <div className="auth-pitch">
+        <h2>{heading}</h2>
+        <ul>
+          <li><Check size={16} />Every record for a job on one timeline</li>
+          <li><Check size={16} />Findings tied to the records behind them</li>
+          <li><Check size={16} />Free watermarked drafts, any time</li>
+          <li><Check size={16} />{formatMoney(PRO_PACK.price)} for {PRO_PACK.credits} professional reports. No subscription.</li>
+        </ul>
+      </div>
+      <p className="auth-side-foot">Built for Australian restorers · mould and indoor-air jobs</p>
+    </section>
+    <section className="auth-main">
+      <Link href="/" className="auth-back" aria-label="Back to the home page"><span className="auth-back-ic"><ArrowLeft size={16} /></span>Back to home</Link>
+      {children}
     </section>
   </main>
 }
