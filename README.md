@@ -16,7 +16,7 @@ Colosseum turns a restoration job's records into one evidence report you can exp
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-4169E1?logo=postgresql&logoColor=white)
 ![Stripe](https://img.shields.io/badge/Stripe-Checkout-635BFF?logo=stripe&logoColor=white)
 ![OpenAI](https://img.shields.io/badge/OpenAI-report_drafts-412991?logo=openai&logoColor=white)
-![pnpm](https://img.shields.io/badge/pnpm-F69220?logo=pnpm&logoColor=white)
+![npm](https://img.shields.io/badge/npm-CB3837?logo=npm&logoColor=white)
 ![License](https://img.shields.io/badge/license-TBD-lightgrey)
 
 </div>
@@ -125,7 +125,7 @@ A few design choices worth knowing:
 ### Requirements
 
 - Node.js 20+
-- pnpm
+- npm
 - PostgreSQL 14+
 
 ### 1. Install
@@ -133,7 +133,7 @@ A few design choices worth knowing:
 ```bash
 git clone <your-repo-url> colosseum
 cd colosseum
-pnpm install          # also generates the Prisma client
+npm install          # also generates the Prisma client
 cp .env.example .env
 ```
 
@@ -173,14 +173,14 @@ Only two values are required to run locally. Everything else is optional and the
 ### 4. Set up the database
 
 ```bash
-pnpm db:deploy        # apply migrations
-pnpm db:seed          # optional demo login: demo@colosseum.local / colosseum-demo-2026
+npm run db:deploy        # apply migrations
+npm run db:seed          # optional demo login: demo@colosseum.local / colosseum-demo-2026
 ```
 
 ### 5. Run it
 
 ```bash
-pnpm dev              # http://localhost:3000
+npm run dev              # http://localhost:3000
 ```
 
 | Path | What's there |
@@ -196,26 +196,26 @@ If the server prints `Invalid server configuration`, it lists exactly which `.en
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Start the dev server |
-| `pnpm build` | Generate the Prisma client and build for production |
-| `pnpm start` | Run the production build |
-| `pnpm typecheck` | `tsc --noEmit` |
-| `pnpm check` | Typecheck and build in one go |
-| `pnpm test:api` | Run the API smoke test against a running server |
-| `pnpm db:migrate` | Apply migrations in dev and create new ones |
-| `pnpm db:deploy` | Apply pending migrations (production / CI) |
-| `pnpm db:seed` | Create the demo workspace (refuses to run in production) |
-| `pnpm db:studio` | Browse the database |
-| `pnpm db:reset` | Wipe the local database and re-run migrations |
-| `pnpm db:generate` | Regenerate the Prisma client |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Generate the Prisma client and build for production |
+| `npm run start` | Run the production build |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run check` | Typecheck and build in one go |
+| `npm run test:api` | Run the API smoke test against a running server |
+| `npm run db:migrate` | Apply migrations in dev and create new ones |
+| `npm run db:deploy` | Apply pending migrations (production / CI) |
+| `npm run db:seed` | Create the demo workspace (refuses to run in production) |
+| `npm run db:studio` | Browse the database |
+| `npm run db:reset` | Wipe the local database and re-run migrations |
+| `npm run db:generate` | Regenerate the Prisma client |
 
 ## Testing
 
-With `pnpm dev` running, in a second terminal:
+With `npm run dev` running, in a second terminal:
 
 ```bash
-pnpm test:api                              # local
-pnpm test:api https://your-staging-url     # any other server
+npm run test:api                              # local
+npm run test:api -- https://your-staging-url     # any other server
 ```
 
 The smoke test creates a throwaway account, runs through health, registration, login, uploads, exports, AI drafts, billing, the webhook, the activity log, password change, logout and account deletion, then cleans up. You should see `All passed`. Stripe and OpenAI checks show `SKIP` until those keys are set.
@@ -223,7 +223,7 @@ The smoke test creates a throwaway account, runs through health, registration, l
 Before any deploy:
 
 ```bash
-pnpm typecheck && pnpm build
+npm run typecheck && npm run build
 ```
 
 ### Stripe in test mode
@@ -232,7 +232,7 @@ pnpm typecheck && pnpm build
 stripe listen --forward-to localhost:3000/api/billing/webhook
 ```
 
-Copy the `whsec_...` it prints into `STRIPE_WEBHOOK_SECRET`, restart `pnpm dev`, then buy a credit pack on the Billing page with card `4242 4242 4242 4242`. Use `4000 0000 0000 0002` to test a declined card.
+Copy the `whsec_...` it prints into `STRIPE_WEBHOOK_SECRET`, restart `npm run dev`, then buy a credit pack on the Billing page with card `4242 4242 4242 4242`. Use `4000 0000 0000 0002` to test a declined card.
 
 The full manual checklist (sign-up, password reset, uploads, exports, payments, refunds) is in [TESTING.md](TESTING.md). Deeper setup notes are in [SETUP.md](SETUP.md).
 
@@ -273,8 +273,8 @@ The app is a standard Next.js server and runs well on Vercel. Any Node host work
 
 1. Create a hosted Postgres database (Neon, Supabase, Railway or RDS). Add `?sslmode=require` to the URL for most providers.
 2. Set the environment variables from the table above. In production `APP_URL` must be https, and `STRIPE_WEBHOOK_SECRET` is required when Stripe is on. A bad config stops the server at startup instead of failing later.
-3. Run `pnpm db:deploy` against the production database.
-4. Build with `pnpm build` and start with `pnpm start` (Vercel does both for you).
+3. Run `npm run db:deploy` against the production database.
+4. Build with `npm run build` and start with `npm run start` (Vercel does both for you).
 5. In Stripe, add a webhook to `https://your-domain/api/billing/webhook` with these events:
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `customer.subscription.deleted`, `charge.refunded`, `invoice.payment_failed`.
    Turn on the customer portal for the "Receipts & subscriptions" button.

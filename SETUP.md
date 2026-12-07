@@ -2,7 +2,7 @@
 
 ## 1. Install
 ```bash
-pnpm install          # also generates the Prisma client
+npm install          # also generates the Prisma client
 cp .env.example .env  # skip if .env already exists, then fill it in
 ```
 
@@ -39,12 +39,12 @@ docker run --name colosseum-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=colo
 ```
 Then:
 ```bash
-pnpm db:migrate       # dev: applies migrations, prompts for new ones
-pnpm db:deploy        # production / CI: applies pending migrations only
-pnpm db:seed          # optional: demo workspace, demo@colosseum.local / colosseum-demo-2026
-pnpm db:studio        # browse data
+npm run db:migrate       # dev: applies migrations, prompts for new ones
+npm run db:deploy        # production / CI: applies pending migrations only
+npm run db:seed          # optional: demo workspace, demo@colosseum.local / colosseum-demo-2026
+npm run db:studio        # browse data
 ```
-`pnpm db:reset` wipes the local database and re-runs everything (dev only).
+`npm run db:reset` wipes the local database and re-runs everything (dev only).
 
 ## 4. Auth
 Sessions are a signed JWT in an http-only, SameSite=Lax cookie (`colosseum_session`, Secure in production).
@@ -84,9 +84,9 @@ If OpenAI is slow, down or the hourly limit is reached, the user still gets a te
 
 ## 7. Run
 ```bash
-pnpm dev              # http://localhost:3000
-pnpm typecheck        # tsc --noEmit
-pnpm build && pnpm start
+npm run dev              # http://localhost:3000
+npm run typecheck        # tsc --noEmit
+npm run build && npm run start
 ```
 - `/`          public site and the no-account live demo (browser storage only)
 - `/register`  create an account (a sample job is added to every new workspace)
