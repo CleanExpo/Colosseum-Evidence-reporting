@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "node -e \"require('fs').rmSync('.next/dev/types',{recursive:true,force:true})\" && prisma generate && next build",
-    "start": "next start",
+    "start": "prisma generate && prisma migrate deploy && next start",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
