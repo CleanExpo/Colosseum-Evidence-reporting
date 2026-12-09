@@ -538,10 +538,8 @@ function SiteFooter({ onEnter }: { onEnter: Enter }) {
         <div className="ft-brand">
           <a href="#top" className="ft-logo" aria-label="Colosseum home"><ColosseumLogo className="cx-brand-logo" /><span>Colosseum</span></a>
           <p>Evidence reports for mould and indoor-air jobs. Upload the job’s records, get one clear, source-linked report you can stand behind.</p>
-          <blockquote className="ft-manifesto" cite="/">
-            <p><FileCheck size={14} aria-hidden /><span><strong>Every line</strong> <em>linked to a record</em>.</span></p>
-            <p><CreditCard size={14} aria-hidden /><span><strong>Priced in AUD</strong> — <em>no subscription</em>.</span></p>
-            <p><ShieldCheck size={14} aria-hidden /><span><em>Your judgement</em> stays <strong>yours</strong>.</span></p>
+          <blockquote className="ft-quote">
+            <p>A good report doesn’t ask to be trusted.<br />It shows where every line came from.</p>
           </blockquote>
         </div>
         {cols.map(c => <div key={c.title} className="ft-col">
@@ -563,12 +561,12 @@ function SiteFooter({ onEnter }: { onEnter: Enter }) {
 
 export default function MarketingSite({ onEnterWorkspace }: { onEnterWorkspace: Enter }) {
   useReveal()
-  const { progress, scrolled, active } = useHeaderState()
+  const { active } = useHeaderState()
   const [menu, setMenu] = useState(false)
   const enter: Enter = view => onEnterWorkspace(view)
   const nav = useMemo(() => [['tour', 'Product tour'], ['fit', 'Who it’s for'], ['value', 'Value'], ['validate', 'What it does'], ['pricing', 'Pricing'], ['onboarding', 'Getting started'], ['faq', 'FAQ']], [])
   return <main className="cx" id="top">
-    <header className={`cx-header hd${scrolled ? ' scrolled' : ''}${menu ? ' menu-open' : ''}`}>
+    <header className={`cx-header hd${menu ? ' menu-open' : ''}`}>
       <div className="cx-header-in hd-bar">
         <a href="#top" className="cx-brand" aria-label="Colosseum home"><ColosseumLogo className="cx-brand-logo" /><span>Colosseum</span></a>
         <nav className={`hd-nav${menu ? ' open' : ''}`} aria-label="Main">
@@ -576,7 +574,6 @@ export default function MarketingSite({ onEnterWorkspace }: { onEnterWorkspace: 
           <div className="hd-actions"><a className="hd-signin" href="/login">Sign in</a><a className="cx-btn small" href="/register">Get started <ArrowRight size={14} /></a></div>
         </nav>
         <button className="cx-menu hd-menu" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X size={20} /> : <Menu size={20} />}</button>
-        <span className="hd-progress" style={{ transform: `scaleX(${progress})` }} />
       </div>
     </header>
 
