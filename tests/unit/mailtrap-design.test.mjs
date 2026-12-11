@@ -1,7 +1,9 @@
 // Design guards for the Mailtrap client (UNI-3890 discovery round).
 // 1. Every email carries the neutral evidence report wording, added by the sender itself, so no template, encoding
 //    trick or person's name can produce an email without it (and no name can block a reset email).
-// 2. The API token is removed from an error body before the body is shortened, so no fragment of it reaches a log.
+// 2. A failed or unsent email logs an allow-list only: the HTTP status (when there is one) and one reason word.
+//    No part of the message (subject, body, recipient) and no text from Mailtrap reaches a log, so neither the
+//    token nor a reset link can leak that way.
 // 3. package.json declares each script once.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -45,7 +47,7 @@ for (const [name, m] of cases) {
   })
 }
 
-test('a token that crosses the 300-character log limit leaves no fragment in the log', async () => {
+test('a token echoed after 280 characters of error body leaves no fragment in the log', async () => {
   const h = harness(new Response('x'.repeat(280) + TOKEN, { status: 401 }))
   assert.deepEqual(await sendMail({ to: 'alex@example.test', subject: 'Hi', text: 'Hi', html: '<p>Hi</p>' }, h.opts), { sent: false })
   const logged = JSON.stringify(h.logs)
@@ -61,7 +63,29 @@ test('a Mailtrap error body never reaches the log: only the status and a fixed r
   assert.deepEqual(await send(h.opts), { sent: false })
   const logged = JSON.stringify(h.logs)
   assert.ok(!logged.includes('VENDOR_TEXT_SENTINEL') && !logged.includes('secret-reset-value'), logged)
-  assert.deepEqual(h.logs.map(l => l[2]), [{ status: 400, reason: 'http_error', subject: 'Hi' }])
+  assert.deepEqual(h.logs.map(l => l[2]), [{ status: 400, reason: 'http_error' }])
+})
+
+// No part of the message reaches a log: a subject or recipient carrying the token or a reset link must not leak.
+const leaky = { to: `${TOKEN}@example.test`, subject: `${TOKEN} ${SENTINEL}`, text: SENTINEL, html: `<p>${SENTINEL}</p>` }
+const noLeak = logs => {
+  const logged = JSON.stringify(logs)
+  assert.ok(!logged.includes(TOKEN.slice(0, 12)) && !logged.includes('secret-reset-value') && !logged.includes('VENDOR_TEXT_SENTINEL'), logged)
+}
+test('message content never reaches the log: HTTP error', async () => {
+  const h = harness(new Response('bad', { status: 400 }))
+  assert.deepEqual(await sendMail(leaky, h.opts), { sent: false })
+  assert.equal(h.logs.length, 1); noLeak(h.logs)
+})
+test('message content never reaches the log: network error', async () => {
+  const h = harness()
+  assert.deepEqual(await sendMail(leaky, { ...h.opts, fetch: async () => { throw new Error('down') } }), { sent: false })
+  assert.equal(h.logs.length, 1); noLeak(h.logs)
+})
+test('message content never reaches the log: not configured in production', async () => {
+  const h = harness()
+  assert.deepEqual(await sendMail(leaky, { ...h.opts, token: undefined }), { sent: false })
+  assert.equal(h.logs.length, 1); noLeak(h.logs)
 })
 
 test('a thrown network error never reaches the log: only a fixed reason', async () => {
@@ -70,7 +94,7 @@ test('a thrown network error never reaches the log: only a fixed reason', async 
   assert.deepEqual(await send(opts), { sent: false })
   const logged = JSON.stringify(h.logs)
   assert.ok(!logged.includes('VENDOR_TEXT_SENTINEL') && !logged.includes('secret-reset-value'), logged)
-  assert.deepEqual(h.logs.map(l => l[2]), [{ reason: 'network', subject: 'Hi' }])
+  assert.deepEqual(h.logs.map(l => l[2]), [{ reason: 'network' }])
 })
 
 test('a timeout is logged as a timeout, with no vendor text', async () => {
@@ -78,7 +102,7 @@ test('a timeout is logged as a timeout, with no vendor text', async () => {
   const err = new Error(SENTINEL); err.name = 'TimeoutError'
   const opts = { ...h.opts, fetch: async () => { throw err } }
   assert.deepEqual(await send(opts), { sent: false })
-  assert.deepEqual(h.logs.map(l => l[2]), [{ reason: 'timeout', subject: 'Hi' }])
+  assert.deepEqual(h.logs.map(l => l[2]), [{ reason: 'timeout' }])
 })
 
 test('package.json declares each script once', () => {

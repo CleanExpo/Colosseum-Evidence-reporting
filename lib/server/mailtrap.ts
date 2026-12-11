@@ -44,8 +44,9 @@ export function withNeutralNote(m: Message): Message {
   }
 }
 
-// Why a send failed. Only these words and the HTTP status are logged, never Mailtrap's own text: an error body or
-// message can echo the token, the reset link or other mail content. Allow-list, so nothing new can leak.
+// Why a send failed. A failed or unsent email logs only these words and the HTTP status. Nothing from the message
+// (subject, body, recipient) and nothing from Mailtrap (error body or message) is logged: any of them can carry the
+// token or a reset link. Allow-list, so nothing new can leak.
 export type MailFailure = 'http_error' | 'timeout' | 'network'
 
 export function mailEndpoint(o: Pick<MailOptions, 'sandboxId' | 'apiBase'>): string {
@@ -57,7 +58,7 @@ export async function sendMail(message: Message, o: MailOptions): Promise<SendRe
   const from = o.from ? parseFrom(o.from) : null
   if (!o.token || !from) {
     const why = !o.token ? 'MAILTRAP_API_TOKEN is not set' : 'MAIL_FROM is not set or not valid'
-    if (o.nodeEnv === 'production') o.log.warn(`Email not sent: ${why}`, { subject: message.subject })
+    if (o.nodeEnv === 'production') o.log.warn(`Email not sent: ${why}`)
     else o.print?.(`\n──── Email (not sent, ${why}) ────\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n─────────────────────────────────────────────\n`)
     return { sent: false }
   }
@@ -71,13 +72,13 @@ export async function sendMail(message: Message, o: MailOptions): Promise<SendRe
     })
     if (!res.ok) {
       const reason: MailFailure = 'http_error'
-      o.log.error('Email send failed', { status: res.status, reason, subject: message.subject })
+      o.log.error('Email send failed', { status: res.status, reason })
       return { sent: false }
     }
     return { sent: true }
   } catch (e) {
     const reason: MailFailure = e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'network'
-    o.log.error('Email send failed', { reason, subject: message.subject })
+    o.log.error('Email send failed', { reason })
     return { sent: false }
   }
 }
