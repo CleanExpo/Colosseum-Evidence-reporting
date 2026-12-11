@@ -34,6 +34,7 @@ jobs:
         run: npm run test:harness
       - name: Line endings (every tracked text file stored with LF, UNI-3896)
         run: node scripts/unite/check-line-endings.mjs
+      - run: npm run test:unit
       - name: Done checks C1 (safety-net documents) and C4 (promise map)
         run: |
           node .claude/done/checks/c1-docs.mjs
