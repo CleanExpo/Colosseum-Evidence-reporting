@@ -1,0 +1,8 @@
+{"criteria": [
+  {"id": "C1", "text": "Safety-net documents exist: CLAUDE.md (names the .unite files, the neutral-evidence-report ruling and never-commit-to-main), REVIEW.md, and .unite/{PLAN,NEXT,PROMISES,RECEIPTS,IMPOSSIBLE,DONE,LEARNING-LOG}.md", "recipe": "node .claude/done/checks/c1-docs.mjs"},
+  {"id": "C2", "text": "TypeScript type-check exits 0 on HEAD", "recipe": "npm run typecheck", "timeout": 900},
+  {"id": "C3", "text": "Integration suite (real app + disposable Docker Postgres) exits 0; each of auth, tenant-isolation, uploads, billing-webhook, refunds, exports has >=2 passing tests, 0 skipped, 0 failed; every known-defect TODO names a promise-map id", "recipe": "node .claude/done/checks/c3-tests.mjs", "timeout": 2400},
+  {"id": "C4", "text": "Promise map .unite/PROMISES.md has >=30 rows, each labelled WORKS/BROKEN/FAKE/MISSING/WRONG-CLAIM with an evidence anchor, and names every app/api route", "recipe": "node .claude/done/checks/c4-promises.mjs"},
+  {"id": "C5", "text": "Scope: no product code (app/, components/, lib/, prisma/, proxy.ts, next.config, instrumentation.ts) changed from the merge base; the check catches a planted product path", "recipe": "node .claude/done/checks/c5-scope.mjs"},
+  {"id": "C6", "text": "GitHub Actions ci.yml ran on this exact HEAD; jobs typecheck, build, integration and smoke all concluded success with no skipped steps", "recipe": "node .claude/done/checks/c6-github.mjs", "timeout": 120}
+]}

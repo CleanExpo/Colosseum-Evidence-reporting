@@ -1,0 +1,16 @@
+{
+  "schema": "done/1",
+  "work_id": "w_71c557bd1575",
+  "contract_digest": "2ac4e010b4ff67fe0d62ac61ed78cb34e4e098e3dd10e59c78976a23dccce6ce",
+  "baseline_head": "0f573dc423d6014dc1205de68352d94fb3f6a97f",
+  "identity_key": "uni-3884-door-safety-net@C:\\Users\\Disaster Recovery 4\\colosseum-work\\Colosseum-Evidence-reporting\\.git",
+  "locked_at_utc": "2026-12-11T04:49:13Z",
+  "criteria_count": 6,
+  "recipe_pins": {
+    "checks\\c1-docs.mjs": "8ed01696fcf96e12aaa7ab95d4832b9e7cae4ba52087c90d6126fbda16eae3ec",
+    "checks\\c3-tests.mjs": "f25eea9dc45823c8f822c043fb64b7bd57bc20c75310bc15be19aecced090559",
+    "checks\\c4-promises.mjs": "b5bdee3491303324afe9c6a2d1ac2f13c4e27eaa8fa4b0a13f0b8ebf4b18b16b",
+    "checks\\c5-scope.mjs": "02abd89ffac123b5369f376580551a0fa840d2b6319fba00e7f6afab8deb173d",
+    "checks\\c6-github.mjs": "b3c19e6557becb6981dcb30fad9ca8d15497777bc13b2641d0395ca8113e3f13"
+  }
+}
