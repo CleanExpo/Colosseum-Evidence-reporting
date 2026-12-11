@@ -44,11 +44,9 @@ export function withNeutralNote(m: Message): Message {
   }
 }
 
-// Removes every copy of the token from a string, then shortens it. Shortening first could cut the token in two
-// and leave its first part in the log.
-export function redact(s: string, token: string, max = 300): string {
-  return s.split(token).join('[redacted]').slice(0, max)
-}
+// Why a send failed. Only these words and the HTTP status are logged, never Mailtrap's own text: an error body or
+// message can echo the token, the reset link or other mail content. Allow-list, so nothing new can leak.
+export type MailFailure = 'http_error' | 'timeout' | 'network'
 
 export function mailEndpoint(o: Pick<MailOptions, 'sandboxId' | 'apiBase'>): string {
   const base = (o.apiBase || (o.sandboxId ? SANDBOX_BASE : LIVE_BASE)).replace(/\/+$/, '')
@@ -64,7 +62,6 @@ export async function sendMail(message: Message, o: MailOptions): Promise<SendRe
     return { sent: false }
   }
   const out = withNeutralNote(message)
-  const token = o.token
   try {
     const res = await (o.fetch ?? fetch)(mailEndpoint(o), {
       method: 'POST',
@@ -73,12 +70,14 @@ export async function sendMail(message: Message, o: MailOptions): Promise<SendRe
       signal: AbortSignal.timeout(15_000),
     })
     if (!res.ok) {
-      o.log.error('Email send failed', { status: res.status, detail: redact(await res.text().catch(() => ''), token), subject: message.subject })
+      const reason: MailFailure = 'http_error'
+      o.log.error('Email send failed', { status: res.status, reason, subject: message.subject })
       return { sent: false }
     }
     return { sent: true }
   } catch (e) {
-    o.log.error('Email send failed', { detail: redact(e instanceof Error ? `${e.name}: ${e.message}` : 'unknown error', token), subject: message.subject })
+    const reason: MailFailure = e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'network'
+    o.log.error('Email send failed', { reason, subject: message.subject })
     return { sent: false }
   }
 }

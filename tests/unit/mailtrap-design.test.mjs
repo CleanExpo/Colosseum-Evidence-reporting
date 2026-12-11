@@ -52,6 +52,35 @@ test('a token that crosses the 300-character log limit leaves no fragment in the
   for (let n = 8; n <= TOKEN.length; n++) assert.ok(!logged.includes(TOKEN.slice(0, n)), `log holds the first ${n} characters of the token`)
 })
 
+// The vendor's own words never reach the log: they can echo the reset link or other mail content.
+const SENTINEL = 'VENDOR_TEXT_SENTINEL https://app.example.test/reset-password?token=secret-reset-value'
+const send = o => sendMail({ to: 'alex@example.test', subject: 'Hi', text: 'Hi', html: '<p>Hi</p>' }, o)
+
+test('a Mailtrap error body never reaches the log: only the status and a fixed reason', async () => {
+  const h = harness(new Response(SENTINEL, { status: 400 }))
+  assert.deepEqual(await send(h.opts), { sent: false })
+  const logged = JSON.stringify(h.logs)
+  assert.ok(!logged.includes('VENDOR_TEXT_SENTINEL') && !logged.includes('secret-reset-value'), logged)
+  assert.deepEqual(h.logs.map(l => l[2]), [{ status: 400, reason: 'http_error', subject: 'Hi' }])
+})
+
+test('a thrown network error never reaches the log: only a fixed reason', async () => {
+  const h = harness()
+  const opts = { ...h.opts, fetch: async () => { throw new Error(SENTINEL) } }
+  assert.deepEqual(await send(opts), { sent: false })
+  const logged = JSON.stringify(h.logs)
+  assert.ok(!logged.includes('VENDOR_TEXT_SENTINEL') && !logged.includes('secret-reset-value'), logged)
+  assert.deepEqual(h.logs.map(l => l[2]), [{ reason: 'network', subject: 'Hi' }])
+})
+
+test('a timeout is logged as a timeout, with no vendor text', async () => {
+  const h = harness()
+  const err = new Error(SENTINEL); err.name = 'TimeoutError'
+  const opts = { ...h.opts, fetch: async () => { throw err } }
+  assert.deepEqual(await send(opts), { sent: false })
+  assert.deepEqual(h.logs.map(l => l[2]), [{ reason: 'timeout', subject: 'Hi' }])
+})
+
 test('package.json declares each script once', () => {
   const raw = readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
   // Line by line: script commands can contain braces, so a brace-matching pattern stops early.
