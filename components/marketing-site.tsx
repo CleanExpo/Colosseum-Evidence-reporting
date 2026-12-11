@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '@/components/toast'
 import {
-  AlertCircle, ArrowDownUp, ArrowRight, ArrowUp, ArrowUpRight, Building2, Calculator, CreditCard, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Clock,
-  FileCheck, FileImage, FileText, FlaskConical, Gavel, HardHat, Home, Layers3, LockKeyhole, Mail, Menu, MinusCircle,
+  AlertCircle, ArrowDownUp, ArrowRight, ArrowUp, ArrowUpRight, Building2, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Clock,
+  FileCheck, FileText, FlaskConical, Gavel, HardHat, Home, Layers3, LockKeyhole, Mail, Menu, MinusCircle,
   Play, Plus, Search, ShieldCheck, Sparkles, Upload, Users, Wind, X,
 } from 'lucide-react'
 import { ColosseumLogo } from '@/components/brand'
 import { SamplingChart } from '@/components/sampling-chart'
-import { ADD_ONS, PRO_PACK, TOP_UPS, formatMoney, initialFindings, initialRecords } from '@/lib/demo-data'
+import { initialFindings, initialRecords } from '@/lib/demo-data'
+import { GST_NOTE, MESSAGE, NEUTRAL_REPORT_LINE, NOT_YET_OPEN, PRICE_LINE, PRICING_STATUS } from '@/lib/copy'
 
 type Enter = (view?: string) => void
 
@@ -83,10 +84,10 @@ function HeroVisual() {
 
 
 const SHOTS = [
-  { id: 'overview', label: 'Overview', src: '/screens/overview.webp', url: 'app / overview', caption: <><b>Every job at a glance.</b> Records, findings and gaps per job, with your credits on the side.</> },
+  { id: 'overview', label: 'Overview', src: '/screens/overview.webp', url: 'app / overview', caption: <><b>Every job at a glance.</b> Records, findings and gaps for each job, side by side.</> },
   { id: 'timeline', label: 'Timeline', src: '/screens/timeline.webp', url: 'app / timeline', caption: <><b>One timeline for the whole job.</b> Sampling before, during and after, linked to each record.</> },
   { id: 'findings', label: 'Findings & gaps', src: '/screens/findings.webp', url: 'app / findings', caption: <><b>Every finding points to its source.</b> Missing evidence is listed before someone else finds it.</> },
-  { id: 'report', label: 'Report builder', src: '/screens/report.webp', url: 'app / report', caption: <><b>Review each section, then export.</b> A free watermarked draft, or a branded report for one credit.</> },
+  { id: 'report', label: 'Report builder', src: '/screens/report.webp', url: 'app / report', caption: <><b>Review each section, then export.</b> A draft evidence report, with the neutral-report line on every page.</> },
 ]
 function Showcase({ onEnter }: { onEnter: Enter }) {
   const [tab, setTab] = useState(0)
@@ -165,7 +166,7 @@ function ReviewDemo() {
   return <div className="cx-demo">
     <div className="cx-pipe">{stages.map((s, i) => { const ok = i < 3 || all; return <div key={s} className={ok ? 'ok' : 'now'}><span>{ok ? <Check size={11} /> : 4}</span>{s}</div> })}</div>
     <ul className="cx-checks">{sections.map(s => { const on = done.includes(s); return <li key={s}><button className={on ? 'on' : ''} onClick={() => { setExported(false); setDone(d => on ? d.filter(x => x !== s) : [...d, s]) }}><span>{on && <Check size={12} />}</span>{s}<em>{on ? 'Reviewed' : 'Mark reviewed'}</em></button></li> })}</ul>
-    <div className="cx-export"><button className="cx-btn" disabled={!all} onClick={() => setExported(true)}><FileCheck size={14} />{all ? 'Export professional PDF · 1 credit' : `Review ${sections.length - done.length} more section${sections.length - done.length === 1 ? '' : 's'} to export`}</button>{exported && <span className="cx-stamp">Reviewed · ready to issue</span>}</div>
+    <div className="cx-export"><button className="cx-btn" disabled={!all} onClick={() => setExported(true)}><FileCheck size={14} />{all ? 'Export draft PDF' : `Review ${sections.length - done.length} more section${sections.length - done.length === 1 ? '' : 's'} to export`}</button>{exported && <span className="cx-stamp">Reviewed · draft</span>}</div>
     <p className="cx-fine">No automatic research or scientific validation is claimed. It stays a draft until you’ve checked it.</p>
   </div>
 }
@@ -218,9 +219,9 @@ function BeforeAfter() {
 const audiences = [
   { icon: HardHat, name: 'Restoration contractors', records: ['Moisture maps', 'WME readings', 'Drying logs', 'Photos'], situation: 'You’ve dried out a water loss and the insurer wants to know it was dry before you closed up.', use: 'Load the moisture maps, WME readings and drying logs. The timeline shows the order of readings.', hand: 'A report that shows each reading, its date and its source.' },
   { icon: Wind, name: 'Mould remediators', records: ['Sampling worksheets', 'Trade diaries', 'Photos', 'Owner emails'], situation: 'Before, during and after sampling, and an owner asking why counts went up mid-job.', use: 'Put the worksheets on the sampling chart. Note trades on site as a record that cuts against a simple reading.', hand: 'An honest account of the counts, with no thresholds or clearance claims.' },
-  { icon: FlaskConical, name: 'Indoor environmental consultants', records: ['Lab sheets', 'Field notes', 'Chain of custody', 'Client emails'], situation: 'Lab results, field notes and client complaints that don’t line up.', use: 'Link every finding to its lab sheet and list missing method or custody details as gaps.', hand: 'A neutral, source-linked report your client’s lawyer can follow.' },
+  { icon: FlaskConical, name: 'Indoor environmental consultants', records: ['Lab sheets', 'Field notes', 'Chain of custody', 'Client emails'], situation: 'Lab results, field notes and client complaints that don’t line up.', use: 'Link every finding to its lab sheet and list missing method or custody details as gaps.', hand: 'A neutral, source-linked report that shows where each statement comes from.' },
   { icon: Building2, name: 'Builders & strata managers', records: ['Trade reports', 'Body corporate letters', 'Scopes of work', 'Photos'], situation: 'A defect claim with records from three trades and a body corporate.', use: 'Bring every party’s records into one job and see who still owes what.', hand: 'A clear list of what’s known, what conflicts and who to chase.' },
-  { icon: Gavel, name: 'Insurance builders & assessors', records: ['Scopes of work', 'Assessor notes', 'Insurer emails', 'Photos'], situation: 'You need to explain a scope decision months later.', use: 'Keep the evidence behind each decision attached to it.', hand: 'A report that holds up when the claim is reviewed.' },
+  { icon: Gavel, name: 'Insurance builders & assessors', records: ['Scopes of work', 'Assessor notes', 'Insurer emails', 'Photos'], situation: 'You need to explain a scope decision months later.', use: 'Keep the evidence behind each decision attached to it.', hand: 'A neutral evidence report with each finding linked to its records.' },
 ]
 function Audiences() {
   const [i, setI] = useState(0)
@@ -259,36 +260,6 @@ function Audiences() {
   </div>
 }
 
-// ---------- value calculator ----------
-function ValueCalc() {
-  const [reports, setReports] = useState(8)
-  const [hours, setHours] = useState(3)
-  const [rate, setRate] = useState(85)
-  const [saving, setSaving] = useState(30)
-  const perReport = PRO_PACK.price / PRO_PACK.credits
-  const today = reports * hours
-  const back = today * saving / 100
-  const value = back * rate
-  const cost = reports * perReport
-  const net = value - cost
-  const max = Math.max(value, cost, 1)
-  const slider = (label: string, value: number, set: (n: number) => void, min: number, max: number, step: number, fmt: (n: number) => string, hint?: string) => <label className="cx-slider"><span>{label}<b>{fmt(value)}</b></span><input type="range" min={min} max={max} step={step} value={value} onChange={e => set(Number(e.target.value))} style={{ ['--v' as string]: `${(value - min) / (max - min) * 100}%` }} />{hint && <small>{hint}</small>}</label>
-  return <div className="cx-calc">
-    <div className="cx-calc-inputs">
-      {slider('Reports you write a month', reports, setReports, 1, 60, 1, n => String(n))}
-      {slider('Hours to pull each report together today', hours, setHours, .5, 12, .5, n => `${n} h`, 'Collecting records, building the timeline, cross-checking, formatting.')}
-      {slider('Your hourly cost', rate, setRate, 40, 250, 5, n => `${formatMoney(n)}/h`)}
-      {slider('Time you think you’d save', saving, setSaving, 0, 80, 5, n => `${n}%`, 'Your guess. We don’t publish a typical figure because there’s no verified data yet.')}
-    </div>
-    <div className="cx-calc-out">
-      <div className="cx-calc-big"><small>HOURS BACK A MONTH</small><strong>{back.toFixed(1)}<span> h</span></strong><em>of {today.toFixed(1)} h you spend today</em></div>
-      <div className="cx-bars"><div><span>Value of that time</span><i style={{ width: `${value / max * 100}%` }} /><b>{formatMoney(Math.round(value))}</b></div><div className="cost"><span>Report credits used</span><i style={{ width: `${cost / max * 100}%` }} /><b>{formatMoney(Math.round(cost * 100) / 100)}</b></div></div>
-      <div className={`cx-net ${net >= 0 ? 'pos' : 'neg'}`}><span>Difference each month</span><b>{net >= 0 ? '+' : '−'}{formatMoney(Math.abs(Math.round(net)))}</b></div>
-      <p className="cx-fine"><Calculator size={12} /> Illustrative estimate built only from the numbers you entered. Credits cost {formatMoney(perReport)} per report in the {formatMoney(PRO_PACK.price)} pack. Not a quote or a promise of savings.</p>
-    </div>
-  </div>
-}
-
 // ---------- visualise ----------
 function Visualise() {
   const [biz, setBiz] = useState('')
@@ -300,11 +271,11 @@ function Visualise() {
     <div className="cx-vis-form">
       <label>Your business name<input value={biz} onChange={e => setBiz(e.target.value)} placeholder="e.g. Southern Cross Restoration" /></label>
       <label>A recent job<input value={job} onChange={e => setJob(e.target.value)} placeholder="e.g. 12 Ocean St, Burleigh Heads QLD" /></label>
-      <div className="cx-vis-toggles"><button className={pro ? 'on' : ''} onClick={() => setPro(!pro)}><span />Professional export (no watermark)</button><button className={brand ? 'on' : ''} onClick={() => setBrand(!brand)}><span />Branding add-on (your letterhead)</button></div>
+      <div className="cx-vis-toggles"><button className={pro ? 'on' : ''} onClick={() => setPro(!pro)}><span />Draft without watermark</button><button className={brand ? 'on' : ''} onClick={() => setBrand(!brand)}><span />Your organisation name</button></div>
       <p className="cx-fine">Nothing you type here leaves this page.</p>
     </div>
     <div className="cx-vis-paper"><div className="cx-paper">
-      <div className="cx-paper-top">{brand ? <><span className="cx-paper-org">{name[0]?.toUpperCase()}</span><b>{name.toUpperCase()}</b></> : <><ColosseumLogo className="cx-paper-logo" /><b>COLOSSEUM</b></>}<em>{pro ? 'Reviewed · For issue' : 'Draft'}</em></div>
+      <div className="cx-paper-top">{brand ? <><span className="cx-paper-org">{name[0]?.toUpperCase()}</span><b>{name.toUpperCase()}</b></> : <><ColosseumLogo className="cx-paper-logo" /><b>COLOSSEUM</b></>}<em>{pro ? 'Reviewed · Draft' : 'Draft'}</em></div>
       <div className="cx-paper-rule" />
       <small className="cx-paper-kicker">{(job.trim() || 'Your next job').toUpperCase()}</small>
       <strong>Evidence review report</strong>
@@ -316,67 +287,33 @@ function Visualise() {
   </div>
 }
 
-const addOnIcons: Record<string, typeof FileImage> = { branding: FileImage, seat: Users, onboarding: ClipboardCheck, priority: Mail }
-function AddOnBuilder() {
-  const [picked, setPicked] = useState<string[]>([])
-  const toggle = (id: string) => setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])
-  const chosen = ADD_ONS.filter(a => picked.includes(a.id))
-  const today = PRO_PACK.price + chosen.filter(a => a.cadence === 'one-time').reduce((n, a) => n + a.price, 0)
-  const monthly = chosen.filter(a => a.cadence !== 'one-time').reduce((n, a) => n + a.price, 0)
-  return <div className="ad" data-reveal>
-    <div className="ad-head">
-      <div><span className="cx-kicker">ADD-ONS</span><h3>Shape it around your team</h3><p>Optional extras. Tap any to see what your setup would cost. You can add them later from Billing.</p></div>
-    </div>
-    <div className="ad-grid">{ADD_ONS.map(a => {
-      const Icon = addOnIcons[a.id] ?? Sparkles
-      const on = picked.includes(a.id)
-      const monthlyCadence = a.cadence !== 'one-time'
-      return <button type="button" key={a.id} className={`ad-card${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(a.id)}>
-        <span className="ad-top"><span className="ad-ic"><Icon size={18} /></span><span className={`ad-pill${monthlyCadence ? ' m' : ''}`}>{monthlyCadence ? 'Monthly' : 'One-time'}</span></span>
-        <strong>{a.name}</strong>
-        <p>{a.detail}</p>
-        <span className="ad-foot"><span className="ad-price">{formatMoney(a.price)}{monthlyCadence && <small>/month</small>}</span><span className="ad-check">{on ? <><Check size={14} />Added</> : <>Add</>}</span></span>
-      </button>
-    })}</div>
-    <div className="ad-sum" aria-live="polite">
-      <div className="ad-sum-line"><span>Report pack</span><b>{formatMoney(PRO_PACK.price)}</b></div>
-      {chosen.map(a => <div className="ad-sum-line add" key={a.id}><span>{a.name}</span><b>+{formatMoney(a.price)}{a.cadence !== 'one-time' ? '/mo' : ''}</b></div>)}
-      <div className="ad-sum-total"><div><small>Today</small><b>{formatMoney(today)}</b></div><div><small>Then monthly</small><b>{monthly ? formatMoney(monthly) : 'A$0'}</b></div></div>
-      <p>An estimate to help you plan. Nothing is charged here.</p>
-    </div>
-  </div>
-}
-
-// ---------- pricing ----------
 function Pricing({ onEnter }: { onEnter: Enter }) {
   return <>
     <div className="cx-price-grid">
-      <article className="cx-plan" data-reveal><small>FREE</small><div className="cx-amount">{formatMoney(0)}<span>to explore</span></div><p>Use every feature on real jobs. Exports carry a Colosseum watermark.</p><ul><li><Check size={14} />Unlimited jobs and records</li><li><Check size={14} />Timeline, sampling chart, findings, gaps</li><li><Check size={14} />Watermarked report drafts</li></ul><button className="cx-btn ghost wide" onClick={() => onEnter()}><Play size={15} />Open the live demo</button></article>
-      <article className="cx-plan featured" data-reveal><span className="cx-flag">Most restorers start here</span><small>PROFESSIONAL REPORT PACK</small><div className="cx-amount">{formatMoney(PRO_PACK.price)}<span>for {PRO_PACK.credits} reports</span></div><p>{formatMoney(PRO_PACK.price / PRO_PACK.credits)} per report. Pay once. No subscription.</p><ul><li><Check size={14} />{PRO_PACK.credits} watermark-free professional exports</li><li><Check size={14} />A credit is used only when an export completes</li><li><Check size={14} />Credit balance and history in your account</li><li><Check size={14} />Email support</li></ul><button className="cx-btn wide" onClick={() => onEnter('Billing & usage')}>See checkout in the demo <ArrowRight size={14} /></button></article>
-      <article className="cx-plan" data-reveal><small>TOP-UPS</small><div className="cx-topups">{TOP_UPS.map(t => <div key={t.id}><span>{t.name}<small>{formatMoney(t.price / t.credits)} per report</small></span><b>{formatMoney(t.price)}</b></div>)}</div><p>For when you run low between packs. The {PRO_PACK.credits}-report pack is the better rate.</p></article>
+      <article className="cx-plan featured" data-reveal><small>PER REPORT</small><div className="cx-amount">A$660<span>per report</span></div><p>A$440 for RestoreAssist customers.</p><ul><li><Check size={14} />Includes the first finalised report and five revisions</li><li><Check size={14} />{PRICING_STATUS}</li><li><Check size={14} />{GST_NOTE}</li></ul><button className="cx-btn wide" disabled aria-disabled="true">{NOT_YET_OPEN}</button><p className="cx-fine">{PRICE_LINE}</p></article>
+      <article className="cx-plan" data-reveal><small>TRY IT FIRST</small><div className="cx-amount">Demo<span>no purchase needed</span></div><p>Explore the workspace with a fictional case. Nothing is bought and no card is taken.</p><ul><li><Check size={14} />Timeline, sampling chart, findings, gaps</li><li><Check size={14} />Watermarked draft reports</li></ul><button className="cx-btn ghost wide" onClick={() => onEnter()}><Play size={15} />Open the live demo</button></article>
     </div>
-    <AddOnBuilder />
     <div className="inc" data-reveal>
       <div className="inc-col yes">
-        <div className="inc-head"><span className="inc-ic"><CheckCircle2 size={18} /></span><div><h4>Included with every account</h4><small>Free plan and paid packs alike</small></div></div>
-        <ul>{['The full workspace: library, timeline, sampling chart, findings, gaps, report builder', 'Watermarked drafts at no cost, as many as you like', 'Report layout with source register and limitations', 'Email support'].map(t => <li key={t}><Check size={14} />{t}</li>)}</ul>
+        <div className="inc-head"><span className="inc-ic"><CheckCircle2 size={18} /></span><div><h4>What the report is</h4><small>{NEUTRAL_REPORT_LINE}</small></div></div>
+        <ul>{['The full workspace: library, timeline, sampling chart, findings, gaps, report builder', 'Report layout with source register and limitations', 'Each finding shows its support, its conflicts and its gaps'].map(t => <li key={t}><Check size={14} />{t}</li>)}</ul>
       </div>
       <div className="inc-col no">
         <div className="inc-head"><span className="inc-ic"><MinusCircle size={18} /></span><div><h4>Not included</h4><small>This stays with you and your professionals</small></div></div>
-        <ul>{['Site inspections, sampling or lab analysis', 'Clearance decisions, health findings or compliance sign-off', 'Legal or insurance advice', 'Writing your professional opinion for you'].map(t => <li key={t}><X size={14} />{t}</li>)}</ul>
+        <ul>{['Site inspections, sampling or lab analysis', 'No health, clearance or compliance decision is made', 'Legal or insurance advice', 'Writing your professional opinion for you'].map(t => <li key={t}><X size={14} />{t}</li>)}</ul>
       </div>
     </div>
-    <p className="cx-fine center">All prices in Australian dollars. Pay by card. Checkout in the demo is simulated.</p>
+    <p className="cx-fine center">All prices in Australian dollars. {PRICING_STATUS} {GST_NOTE}</p>
   </>
 }
 
 // ---------- onboarding timeline ----------
 const onboarding = [
-  { when: 'Day 1', time: '10 min', title: 'Set up your workspace', icon: Building2, you: 'Enter your business name, state and the kinds of jobs you do.', we: 'Your workspace and report cover are ready straight away. Credits land the moment you buy.' },
-  { when: 'Day 1', time: '30–60 min', title: 'Load your first real job', icon: Upload, you: 'Pick a recent mould or water job and drag in its records.', we: 'Records are sorted by type and placed on the timeline by their own dates. Add the assisted first job if you want us on the call.' },
+  { when: 'Day 1', time: '10 min', title: 'Set up your workspace', icon: Building2, you: 'Enter your business name, state and the kinds of jobs you do.', we: 'Your workspace and report cover are ready straight away.' },
+  { when: 'Day 1', time: '30–60 min', title: 'Load your first real job', icon: Upload, you: 'Pick a recent mould or water job and drag in its records.', we: 'Records are sorted by type and placed on the timeline by their own dates.' },
   { when: 'Days 2–5', time: 'As the job runs', title: 'Work the findings and gaps', icon: Layers3, you: 'Write findings, attach the records behind them, and chase each gap’s record holder.', we: 'Every finding, conflict and open question stays in one place, so nothing gets lost between visits.' },
-  { when: 'End of week 1', time: '20 min', title: 'Review and export your first report', icon: FileCheck, you: 'Export a free draft to check the layout, review every section, then export the professional PDF.', we: 'One credit is used only once the export completes.' },
-  { when: 'Weeks 2–4', time: 'Ongoing', title: 'Make it how your team works', icon: Users, you: 'Use it on every new job. Add team seats and your own letterhead if you need them.', we: 'Email support in AEST business hours, and a check-in after your first five reports.' },
+  { when: 'End of week 1', time: '20 min', title: 'Review and export your first report', icon: FileCheck, you: 'Export a free draft to check the layout, review every section, then export the draft PDF.', we: 'The draft carries the neutral evidence report line, and says it is not a final report and not a clearance.' },
+  { when: 'Weeks 2–4', time: 'Ongoing', title: 'Make it how your team works', icon: Users, you: 'Use it on every new job. Invite your team so everyone works from the same records.', we: 'Email support in AEST business hours, and a check-in after your first five reports.' },
 ]
 function Onboarding() {
   const [i, setI] = useState(0)
@@ -424,8 +361,8 @@ function Onboarding() {
       <aside className="ob-side cx-dark" data-reveal>
         <h4>What you’ll need</h4>
         <ul><li><FileText size={15} />The records for one recent job, in any format</li><li><Home size={15} />Your business name for report covers</li><li><Users size={15} />The person who signs off reports</li><li><ShieldCheck size={15} />Your own professional judgement. Colosseum doesn’t replace it.</li></ul>
-        <h4>After you buy</h4>
-        <ul><li><CreditCard size={15} />Credits appear in your balance straight away</li><li><Mail size={15} />A receipt by email</li><li><ClipboardCheck size={15} />A getting-started checklist inside the workspace</li></ul>
+        <h4>After you sign up</h4>
+        <ul><li><Mail size={15} />A confirmation email</li><li><ClipboardCheck size={15} />A getting-started checklist inside the workspace</li></ul>
         <p>Timings are a suggested plan for a typical first week, not a guarantee.</p>
       </aside>
     </div>
@@ -439,13 +376,12 @@ const faqs: { q: string; a: string; cat: FaqCat }[] = [
   { cat: 'product', q: 'Is it IICRC S500 or S520 compliant?', a: 'Colosseum isn’t certified against any standard and doesn’t check compliance. It’s built to sit alongside the workflow your team already follows, including IICRC-based processes, by keeping your records, chronology and gaps in order.' },
   { cat: 'product', q: 'What records can I upload?', a: 'PDF, Word, Excel or CSV, and JPG or PNG photos. Leak reports, moisture maps, WME and RH readings, lab worksheets, drying logs, scopes of work and insurer emails all work.' },
   { cat: 'product', q: 'What if a record has no date?', a: 'It stays undated. Colosseum never guesses dates. The record is listed with “date not recorded” so the gap is visible.' },
-  { cat: 'billing', q: 'How do credits work?', a: `One credit is one watermark-free professional report export. The pack is ${formatMoney(PRO_PACK.price)} for ${PRO_PACK.credits} credits. A credit is used only when an export completes. Free watermarked drafts never use credits.` },
-  { cat: 'billing', q: 'Is there a subscription?', a: 'No. Credit packs are a one-time payment. Only the optional team seat and priority support add-ons are monthly.' },
+  { cat: 'billing', q: 'How much does it cost?', a: `${PRICE_LINE} ${PRICING_STATUS} ${GST_NOTE}` },
   { cat: 'data', q: 'Where is my data stored?', a: 'The live demo keeps everything in your own browser. With an account, your jobs, records and files are stored in your private workspace database and only people signed in to your workspace can open them. Hosting location and retention terms are set when the product is deployed.' },
-  { cat: 'data', q: 'Can my team use it?', a: 'Yes, with the extra seat add-on. Seats share the same jobs and credit balance.' },
+  { cat: 'data', q: 'Can my team use it?', a: `Team access has not been priced yet. ${PRICING_STATUS}` },
 ]
 const faqCats: { id: 'all' | FaqCat; label: string }[] = [
-  { id: 'all', label: 'All questions' }, { id: 'product', label: 'Product' }, { id: 'billing', label: 'Credits & billing' }, { id: 'data', label: 'Data & team' },
+  { id: 'all', label: 'All questions' }, { id: 'product', label: 'Product' }, { id: 'billing', label: 'Pricing' }, { id: 'data', label: 'Data & team' },
 ]
 
 function FaqSection({ onEnter }: { onEnter: Enter }) {
@@ -509,7 +445,7 @@ function EarlyAccess({ onEnter }: { onEnter: Enter }) {
     } catch (err) { setError((err as Error).message); setBusy(false); if ((err as Error).name === 'TypeError') toast.error('Can’t reach the server', { description: 'Check your connection and try again.', id: 'cta-register' }) }
   }
   return <div className="cx-cta-grid">
-    <div className="cx-cta-copy"><h2>One report you can explain, line by line.</h2><p>Create a free account and a sample mould job is waiting inside. Take it from records to a finished report in about ten minutes. Buy credits only when you’re ready to issue.</p><div className="cx-hero-actions"><button type="button" className="cx-btn big" onClick={() => { const el = document.getElementById('cx-signup-name'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); window.setTimeout(() => el?.focus({ preventScroll: true }), 450) }}>Create free account <ArrowRight size={16} /></button><button type="button" className="cx-btn big ghost" onClick={() => onEnter()}><Play size={15} />Try the demo first</button></div><span className="cx-preview-tag">Already have an account? <a href="/login">Sign in</a></span></div>
+    <div className="cx-cta-copy"><h2>One report you can explain, line by line.</h2><p>Create a free account and a sample mould job is waiting inside. Take it from records to a draft evidence report. Pricing is not yet open for purchase.</p><div className="cx-hero-actions"><button type="button" className="cx-btn big" onClick={() => { const el = document.getElementById('cx-signup-name'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); window.setTimeout(() => el?.focus({ preventScroll: true }), 450) }}>Create free account <ArrowRight size={16} /></button><button type="button" className="cx-btn big ghost" onClick={() => onEnter()}><Play size={15} />Try the demo first</button></div><span className="cx-preview-tag">Already have an account? <a href="/login">Sign in</a></span></div>
     <form className="cx-form" onSubmit={submit} noValidate>
       <h3>Create your free account</h3>
       <label>Your name<input id="cx-signup-name" autoComplete="name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
@@ -518,7 +454,7 @@ function EarlyAccess({ onEnter }: { onEnter: Enter }) {
       <label>Password<input type="password" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></label>
       {error && <p className="cx-form-error" role="alert">{error}</p>}
       <button className="cx-btn wide" disabled={!valid || busy}>{busy ? 'Creating your workspace…' : 'Create account'}</button>
-      <small>Free to start. No card needed until you buy credits.</small>
+      <small>Free to start. No card is taken, and nothing can be bought yet.</small>
     </form>
   </div>
 }
@@ -537,7 +473,7 @@ function SiteFooter({ onEnter }: { onEnter: Enter }) {
       <div className="ft-top">
         <div className="ft-brand">
           <a href="#top" className="ft-logo" aria-label="Colosseum home"><ColosseumLogo className="cx-brand-logo" /><span>Colosseum</span></a>
-          <p>Evidence reports for mould and indoor-air jobs. Upload the job’s records, get one clear, source-linked report you can stand behind.</p>
+          <p>Evidence reports for mould and indoor-air jobs. Upload the job’s records, get one clear, source-linked draft you can explain line by line.</p>
           <blockquote className="ft-quote">
             <p>A good report doesn’t ask to be trusted.<br />It shows where every line came from.</p>
           </blockquote>
@@ -564,13 +500,13 @@ export default function MarketingSite({ onEnterWorkspace }: { onEnterWorkspace: 
   const { active } = useHeaderState()
   const [menu, setMenu] = useState(false)
   const enter: Enter = view => onEnterWorkspace(view)
-  const nav = useMemo(() => [['tour', 'Product tour'], ['fit', 'Who it’s for'], ['value', 'Value'], ['validate', 'What it does'], ['pricing', 'Pricing'], ['onboarding', 'Getting started'], ['faq', 'FAQ']], [])
+  const nav = useMemo(() => [['tour', 'Product tour'], ['fit', 'Who it’s for'], ['why', 'Why it matters'], ['validate', 'What it does'], ['pricing', 'Pricing'], ['onboarding', 'Getting started'], ['faq', 'FAQ']], [])
   return <main className="cx" id="top">
     <header className={`cx-header hd${menu ? ' menu-open' : ''}`}>
       <div className="cx-header-in hd-bar">
         <a href="#top" className="cx-brand" aria-label="Colosseum home"><ColosseumLogo className="cx-brand-logo" /><span>Colosseum</span></a>
         <nav className={`hd-nav${menu ? ' open' : ''}`} aria-label="Main">
-          <div className="hd-links">{nav.map(([id, label]) => <a key={id} href={`#${id}`} className={`${active === id ? 'on' : ''}${id === 'value' || id === 'onboarding' ? ' hd-opt' : ''}`} aria-current={active === id ? 'true' : undefined} onClick={() => setMenu(false)}>{label}</a>)}</div>
+          <div className="hd-links">{nav.map(([id, label]) => <a key={id} href={`#${id}`} className={`${active === id ? 'on' : ''}${id === 'why' || id === 'onboarding' ? ' hd-opt' : ''}`} aria-current={active === id ? 'true' : undefined} onClick={() => setMenu(false)}>{label}</a>)}</div>
           <div className="hd-actions"><a className="hd-signin" href="/login">Sign in</a><a className="cx-btn small" href="/register">Get started <ArrowRight size={14} /></a></div>
         </nav>
         <button className="cx-menu hd-menu" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X size={20} /> : <Menu size={20} />}</button>
@@ -581,13 +517,13 @@ export default function MarketingSite({ onEnterWorkspace }: { onEnterWorkspace: 
       <div className="cx-hero-copy">
         <span className="cx-eyebrow cx-rise" style={{ ['--d' as string]: 0 }}><span className="hx-new">New</span>AI-drafted evidence reports for Australian restorers</span>
         <h1 className="cx-rise" style={{ ['--d' as string]: 1 }}>Turn a job’s records into <em>one evidence report.</em></h1>
-        <p className="cx-rise" style={{ ['--d' as string]: 2 }}>Leak reports, moisture readings, lab sheets, photos and emails go in. A clear, source-linked report comes out, ready for the insurer, the owner or a lawyer.</p>
+        <p className="cx-rise" style={{ ['--d' as string]: 2 }}>Leak reports, moisture readings, lab sheets, photos and emails go in. A clear, source-linked draft comes out, so you can see how each conclusion was reached.</p>
         <div className="cx-hero-actions cx-rise" style={{ ['--d' as string]: 3 }}><a className="cx-btn big" href="/register">Start free <ArrowRight size={16} /></a><button className="cx-btn big ghost" onClick={() => enter()}><Play size={15} />Try the live demo</button></div>
-        <ul className="hx-trust cx-rise" style={{ ['--d' as string]: 4 }}><li><Check size={14} />Free watermarked drafts</li><li><Check size={14} />{formatMoney(PRO_PACK.price)} for {PRO_PACK.credits} reports</li><li><Check size={14} />No subscription</li></ul>
+        <ul className="hx-trust cx-rise" style={{ ['--d' as string]: 4 }}><li><Check size={14} />Free watermarked drafts</li><li><Check size={14} />Neutral evidence report</li><li><Check size={14} />{PRICING_STATUS}</li></ul>
       </div>
       <HeroVisual />
     </section>
-    <div className="cx-strip" aria-label="What it covers"><span><Clock size={15} />Built for mould and indoor-air jobs</span><span><FileText size={15} />Reports, labs, diaries, photos, email</span><span><CheckCircle2 size={15} />Every line traceable to a record</span><span><Gavel size={15} />Ready for adjusters, owners and lawyers</span></div>
+    <div className="cx-strip" aria-label="What it covers"><span><Clock size={15} />Built for mould and indoor-air jobs</span><span><FileText size={15} />Reports, labs, diaries, photos, email</span><span><CheckCircle2 size={15} />Every line traceable to a record</span><span><Gavel size={15} />A neutral evidence report, not a finding</span></div>
 
     <section className="cx-problem">
       <div className="cx-wrap">
@@ -601,7 +537,7 @@ export default function MarketingSite({ onEnterWorkspace }: { onEnterWorkspace: 
 
     <section className="cx-section" id="tour">
       <div className="cx-wrap">
-        <div className="cx-head" data-reveal><span className="cx-kicker">PRODUCT TOUR · 5 STEPS</span><h2>From a pile of records to a report <em>you can stand behind.</em></h2><p>Every screen below is interactive. Click through it like you would on a real job.</p></div>
+        <div className="cx-head" data-reveal><span className="cx-kicker">PRODUCT TOUR · 5 STEPS</span><h2>From a pile of records to a neutral evidence report <em>you can explain, line by line.</em></h2><p>Every screen below is interactive. Click through it like you would on a real job.</p></div>
         <div data-reveal><Tour onEnter={enter} /></div>
       </div>
     </section>
@@ -616,10 +552,15 @@ export default function MarketingSite({ onEnterWorkspace }: { onEnterWorkspace: 
       </div>
     </section>
 
-    <section className="cx-section" id="value">
+    <section className="cx-section" id="why">
       <div className="cx-wrap">
-        <div className="cx-head" data-reveal><span className="cx-kicker">EVALUATE</span><h2>Work out what it’s worth <em>with your own numbers.</em></h2><p>We don’t quote time savings we can’t back up. Put in your figures and see the result.</p></div>
-        <div data-reveal><ValueCalc /></div>
+        <div className="cx-head" data-reveal><span className="cx-kicker">WHO IT IS FOR</span><h2>For people who are handed an expert report <em>and must act on it.</em></h2><p>{MESSAGE.who} {MESSAGE.goal}</p></div>
+        <div className="cx-scope" data-reveal>
+          <article className="cx-scope-card you"><header><span><Clock size={18} /></span><h3>The time it takes</h3></header><ul><li><ArrowRight size={15} />{MESSAGE.time}</li></ul></article>
+          <article className="cx-scope-card you"><header><span><Search size={18} /></span><h3>The gap in the industry</h3></header><ul><li><ArrowRight size={15} />{MESSAGE.gap}</li></ul></article>
+          <article className="cx-scope-card you"><header><span><ShieldCheck size={18} /></span><h3>What Colosseum does about it</h3></header><ul><li><ArrowRight size={15} />{MESSAGE.method}</li></ul></article>
+        </div>
+        <p className="cx-scope-line" data-reveal>{NEUTRAL_REPORT_LINE}</p>
       </div>
     </section>
 
@@ -636,7 +577,7 @@ export default function MarketingSite({ onEnterWorkspace }: { onEnterWorkspace: 
         <div className="cx-scope" data-reveal>
           <article className="cx-scope-card does"><header><span><CheckCircle2 size={18} /></span><h3>What it does</h3></header><ul>{['A workspace for every property or incident', 'A timeline built from the records’ own dates', 'A before, during and after sampling chart', 'Findings linked to supporting and conflicting records', 'Gaps listed with the question and who holds the record', 'A print-ready report with a source register'].map(t => <li key={t}><Check size={15} />{t}</li>)}</ul></article>
           <article className="cx-scope-card doesnt"><header><span><X size={18} /></span><h3>What it won’t do</h3></header><ul>{[['Decide whether a building is clear', 'Clearance stays with the qualified assessor.'], ['Make health findings', 'No statements about occupants or exposure.'], ['Guess numbers', 'Missing readings are shown as missing.'], ['Claim compliance', 'It fits your workflow. It doesn’t certify it.']].map(([t, d]) => <li key={t}><MinusCircle size={15} /><span><b>{t}</b><small>{d}</small></span></li>)}</ul></article>
-          <article className="cx-scope-card you"><header><span><Users size={18} /></span><h3>What you bring</h3></header><ul>{['The job’s records', 'Your findings and professional commentary', 'Your review of every section before export', 'Your business details for the report cover'].map(t => <li key={t}><ArrowRight size={15} />{t}</li>)}</ul><div className="cx-scope-data"><LockKeyhole size={15} /><p><b>Your data.</b> The live demo keeps everything in your browser. With an account, records sit in your private workspace and only your team can open them.</p></div></article>
+          <article className="cx-scope-card you"><header><span><Users size={18} /></span><h3>What you bring</h3></header><ul>{['The job’s records', 'Your findings and your own commentary', 'Your review of every section before export', 'Your business details for the report cover'].map(t => <li key={t}><ArrowRight size={15} />{t}</li>)}</ul><div className="cx-scope-data"><LockKeyhole size={15} /><p><b>Your data.</b> The live demo keeps everything in your browser. With an account, records sit in your private workspace and only your team can open them.</p></div></article>
         </div>
         <p className="cx-scope-line" data-reveal><ColosseumLogo className="cx-scope-logo" />It organises the evidence. <em>The judgement stays with you.</em></p>
       </div>

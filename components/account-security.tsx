@@ -143,7 +143,7 @@ function DeleteAccount() {
   }
 
   return <div className="panel settings-panel acct-panel acct-danger">
-    <div className="acct-head"><span className="acct-ic danger"><AlertTriangle size={16} /></span><div><h2>Close account</h2><p>Deletes your account and, if you’re the only user, the whole workspace: jobs, records, files, reports and credit balance. This can’t be undone.</p></div></div>
+    <div className="acct-head"><span className="acct-ic danger"><AlertTriangle size={16} /></span><div><h2>Close account</h2><p>Deletes your account and, if you’re the only user, the whole workspace: jobs, records, files, reports and exports. This can’t be undone.</p></div></div>
     {!open ? <div className="acct-actions"><button className="button-secondary acct-danger-btn" onClick={() => setOpen(true)}><Trash2 size={14} />Close my account</button></div>
       : <form onSubmit={submit} noValidate>
         <label>Your password<input type="password" name="delete-password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, LockKeyhole } from 'lucide-react'
 import { ColosseumLogo } from '@/components/brand'
-import { PRO_PACK, formatMoney } from '@/lib/demo-data'
 import { toast } from '@/components/toast'
 import { safeNext } from '@/lib/routes'
 
@@ -120,7 +119,7 @@ export function AuthShell({ heading, children }: { heading: React.ReactNode; chi
           <li><Check size={16} />Every record for a job on one timeline</li>
           <li><Check size={16} />Findings tied to the records behind them</li>
           <li><Check size={16} />Free watermarked drafts, any time</li>
-          <li><Check size={16} />{formatMoney(PRO_PACK.price)} for {PRO_PACK.credits} professional reports. No subscription.</li>
+          <li><Check size={16} />Pricing is not yet open for purchase.</li>
         </ul>
       </div>
       <p className="auth-side-foot">Built for Australian restorers · mould and indoor-air jobs</p>

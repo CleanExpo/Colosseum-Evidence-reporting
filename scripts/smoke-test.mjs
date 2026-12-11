@@ -110,13 +110,27 @@ async function main() {
   // Billing
   r = await call('/api/billing')
   check('billing: balance and history load', r.status === 200 && typeof r.data?.billing?.credits === 'number')
-  r = await call('/api/billing/checkout', { method: 'POST', json: { itemId: 'nope' } })
-  check('checkout: unknown item 404', r.status === 404)
-  if (features.payments) {
-    r = await call('/api/billing/checkout', { method: 'POST', json: { itemId: 'pack-50' } })
-    const url = r.data?.url ?? ''
-    check('checkout: Stripe Checkout link created', r.status === 200 && url.startsWith('https://checkout.stripe.com/'), r.data?.error ?? url.slice(0, 60))
-  } else skip('checkout: Stripe Checkout link created', 'STRIPE_SECRET_KEY not set')
+  // SALES_OPEN here must match the server under test (CI starts it with SALES_OPEN unset, so closed).
+  // Each branch asserts the behaviour of its own state, so a mismatch between this script and the server fails.
+  const salesOpen = process.env.SALES_OPEN === 'true'
+  r = await call('/api/billing/checkout', { method: 'POST', json: { itemId: 'pack-50' } })
+  const confirm = await call('/api/billing/confirm?session_id=cs_smoke_unknown')
+  if (!salesOpen) {
+    check('checkout: closed until release authority (403 sales_closed)', r.status === 403 && r.data?.code === 'sales_closed', `${r.status} ${r.data?.code}`)
+    check('confirm: closed until release authority (403 sales_closed)', confirm.status === 403 && confirm.data?.code === 'sales_closed', `${confirm.status} ${confirm.data?.code}`)
+    skip('checkout: unknown item 404', 'sales are closed (SALES_OPEN is not true)')
+    skip('checkout: Stripe Checkout link created', 'sales are closed (SALES_OPEN is not true)')
+  } else {
+    check('checkout: open (not refused as sales_closed)', r.data?.code !== 'sales_closed', `${r.status} ${r.data?.code}`)
+    check('confirm: open (unknown session is 404, not sales_closed)', confirm.status === 404, `${confirm.status} ${confirm.data?.code}`)
+    r = await call('/api/billing/checkout', { method: 'POST', json: { itemId: 'nope' } })
+    check('checkout: unknown item 404', r.status === 404, `${r.status} ${r.data?.code}`)
+    if (features.payments) {
+      r = await call('/api/billing/checkout', { method: 'POST', json: { itemId: 'pack-50' } })
+      const url = r.data?.url ?? ''
+      check('checkout: Stripe Checkout link created', r.status === 200 && url.startsWith('https://checkout.stripe.com/'), r.data?.error ?? url.slice(0, 60))
+    } else skip('checkout: Stripe Checkout link created', 'STRIPE_SECRET_KEY not set')
+  }
 
   const whsec = process.env.STRIPE_WEBHOOK_SECRET
   r = await call('/api/billing/webhook', { method: 'POST', json: { id: 'evt_x' }, headers: { 'stripe-signature': 't=1,v1=bad' } })

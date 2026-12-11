@@ -16,6 +16,9 @@ const isWin = process.platform === 'win32'
 const npx = isWin ? 'npx.cmd' : 'npx'
 const port = 3100 + Math.floor(Math.random() * 800)
 const BASE = `http://localhost:${port}`
+// A second server from the same build and database with SALES_OPEN=false, for the closed-sales tests.
+const closedPort = port + 1000
+const BASE_CLOSED = `http://localhost:${closedPort}`
 const useServiceDb = process.env.CI_POSTGRES === '1'
 const container = `colosseum-test-${randomBytes(3).toString('hex')}`
 const pgPort = 55000 + Math.floor(Math.random() * 900)
@@ -37,6 +40,7 @@ const testEnv = {
   // Fictional Stripe test-mode values: the webhook only checks signatures locally, so no Stripe call is made.
   STRIPE_SECRET_KEY: `sk_test_fictional_${randomBytes(12).toString('hex')}`,
   STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  SALES_OPEN: 'true', // the main server tests the world after release; the closed server below tests the shipped default
   OPENAI_API_KEY: '', RESEND_API_KEY: '',
   UPLOAD_MAX_MB: '1',
   LOG_LEVEL: 'warn',
@@ -44,8 +48,12 @@ const testEnv = {
 }
 
 let server = null
+let closedServer = null
+function stopServer(s) {
+  if (s && !s.killed) { try { isWin ? spawnSync('taskkill', ['/pid', String(s.pid), '/T', '/F']) : process.kill(-s.pid) } catch { /* already gone */ } }
+}
 function cleanup() {
-  if (server && !server.killed) { try { isWin ? spawnSync('taskkill', ['/pid', String(server.pid), '/T', '/F']) : process.kill(-server.pid) } catch { /* already gone */ } }
+  stopServer(server); stopServer(closedServer)
   if (!useServiceDb) spawnSync('docker', ['rm', '-f', container], { stdio: 'ignore' })
 }
 process.on('exit', cleanup)
@@ -73,7 +81,9 @@ run(npx, ['prisma', 'migrate', 'deploy'], 'prisma migrate deploy')
 // 2. App
 if (process.env.SKIP_BUILD !== '1') run('npm', ['run', 'build'], 'build')
 server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: testEnv, stdio: ['ignore', 'inherit', 'inherit'], detached: !isWin })
+closedServer = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(closedPort)], { env: { ...testEnv, APP_URL: BASE_CLOSED, SALES_OPEN: 'false' }, stdio: ['ignore', 'inherit', 'inherit'], detached: !isWin })
 await waitFor(async () => (await fetch(`${BASE}/api/health`)).ok, 'app health')
+await waitFor(async () => (await fetch(`${BASE_CLOSED}/api/health`)).ok, 'closed app health')
 
 // 3. Tests, one area per file
 // TEST_ONLY=auth,exports runs a subset (used for mutation checks); unset runs everything. Checked at start-up.
@@ -83,7 +93,7 @@ let failedFiles = 0
 for (const f of files) {
   const area = f.replace('.test.mjs', '')
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=tap', `tests/integration/${f}`], {
-    env: { ...testEnv, TEST_BASE_URL: BASE, TEST_DATABASE_URL: DATABASE_URL, TEST_WEBHOOK_SECRET: WEBHOOK_SECRET }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+    env: { ...testEnv, TEST_BASE_URL: BASE, TEST_BASE_URL_CLOSED: BASE_CLOSED, TEST_DATABASE_URL: DATABASE_URL, TEST_WEBHOOK_SECRET: WEBHOOK_SECRET }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
   })
   process.stdout.write(r.stdout); process.stderr.write(r.stderr)
   const num = k => Number(new RegExp(`^# ${k} (\\d+)`, 'm').exec(r.stdout)?.[1] ?? 0)

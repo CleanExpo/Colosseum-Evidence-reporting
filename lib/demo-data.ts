@@ -112,17 +112,18 @@ export const samplingSeries = [
 ] as const
 
 // ---- Pricing ----
-// The $99 / 50 report pack comes from the client. Everything marked `proposed` is a placeholder to confirm.
-export const PRO_PACK = { id: 'pack-50', name: 'Professional report pack', credits: 50, price: 99 }
+// Legacy catalogue. billing.ts still reads these ids and numbers; nothing here is displayed or open for purchase (UNI-3892).
+// Displayed pricing copy lives in lib/copy.ts.
+export const PRO_PACK = { id: 'pack-50', name: 'Report exports', credits: 50, price: 99 }
 export const TOP_UPS = [
-  { id: 'topup-10', name: '10 report credits', credits: 10, price: 25, proposed: true },
-  { id: 'topup-25', name: '25 report credits', credits: 25, price: 55, proposed: true },
+  { id: 'topup-10', name: '10 report credits', credits: 10, price: 25 },
+  { id: 'topup-25', name: '25 report credits', credits: 25, price: 55 },
 ]
 export const ADD_ONS = [
-  { id: 'branding', name: 'Your branding on reports', detail: 'Your logo, organisation name and colours on every exported report instead of Colosseum branding.', price: 49, cadence: 'one-time', proposed: true },
-  { id: 'seat', name: 'Extra team seat', detail: 'Another professional in your workspace, sharing the same jobs and credit balance.', price: 12, cadence: 'per month', proposed: true },
-  { id: 'onboarding', name: 'Assisted first job', detail: 'A 60-minute call where your first real job is set up with you, start to finished draft.', price: 79, cadence: 'one-time', proposed: true },
-  { id: 'priority', name: 'Priority support', detail: 'Next-business-day replies (AEST) by email, plus help reviewing report structure.', price: 19, cadence: 'per month', proposed: true },
+  { id: 'branding', name: 'Your branding on reports', detail: 'Your logo, organisation name and colours on every exported report instead of Colosseum branding.', price: 49, cadence: 'one-time' },
+  { id: 'seat', name: 'Extra team seat', detail: 'Another person in your workspace, sharing the same jobs.', price: 12, cadence: 'per month' },
+  { id: 'onboarding', name: 'Assisted first job', detail: 'A 60-minute call where your first real job is set up with you, start to draft report.', price: 79, cadence: 'one-time' },
+  { id: 'priority', name: 'Priority support', detail: 'Next-business-day replies (AEST) by email, plus help reviewing report structure.', price: 19, cadence: 'per month' },
 ]
 
 export const formatMoney = (value: number) => `A$${value.toLocaleString('en-AU', { minimumFractionDigits: value % 1 ? 2 : 0, maximumFractionDigits: 2 })}`

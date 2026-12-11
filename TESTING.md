@@ -101,7 +101,7 @@ Go to http://localhost:3000 and tick these off.
    ```
    Copy the `whsec_...` it prints into `.env` as `STRIPE_WEBHOOK_SECRET`, then restart `npm run dev`.
 3. Run `npm run test:api` again. The Stripe checks now run instead of `SKIP`.
-4. In the app: Billing & usage → Buy 50 credits → pay with card `4242 4242 4242 4242`, any future date, any CVC.
+4. In the app: Billing & usage shows "Not yet open" and a disabled button (UNI-3892). Fulfilment is covered by `tests/integration/billing-webhook.test.mjs`.
    - [ ] Back on `/dashboard/billing` with "Payment received", balance shows 50
    - [ ] The `stripe listen` terminal shows `checkout.session.completed` with `[200]`
 5. Cancel on the Stripe page instead → "Checkout cancelled. Nothing was charged."

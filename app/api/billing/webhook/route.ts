@@ -4,7 +4,8 @@
 import { NextResponse } from 'next/server'
 import type Stripe from 'stripe'
 import { db } from '@/lib/server/db'
-import { cancelSubscriptionAddon, fulfilCheckout, refundPayment, stripe } from '@/lib/server/billing'
+import { cancelSubscriptionAddon, fulfilCheckout, refundPayment, salesOpen, verifyStripeWebhook } from '@/lib/server/billing'
+import { PRICING_STATUS } from '@/lib/copy'
 import { env } from '@/lib/server/env'
 import { fail, handle } from '@/lib/server/http'
 import { log } from '@/lib/server/log'
@@ -20,7 +21,7 @@ export const POST = handle(async (request: Request) => {
   const raw = await request.text()
   let event: Stripe.Event
   try {
-    event = stripe().webhooks.constructEvent(raw, signature, secret)
+    event = verifyStripeWebhook(raw, signature, secret)
   } catch (error) {
     log.warn('Stripe signature check failed', { message: (error as Error).message })
     return fail(400, 'Bad signature', 'bad_signature')
@@ -35,6 +36,11 @@ export const POST = handle(async (request: Request) => {
   switch (event.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded':
+      // Closed sales: do not fulfil and write nothing (not even the processed-event row), so Stripe retries later.
+      if (!salesOpen()) {
+        log.warn('Stripe checkout event held: sales are closed', { id: event.id, type: event.type })
+        return fail(503, PRICING_STATUS, 'sales_closed')
+      }
       await fulfilCheckout(event.data.object)
       break
     case 'checkout.session.expired':
