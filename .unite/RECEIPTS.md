@@ -9,3 +9,14 @@
 ## This branch
 
 Local results and the release-gate receipt are added here before push.
+
+## Planted-defect (mutation) check on this branch
+
+Run in a separate worktree; each source file restored byte for byte afterwards. Control first: with no defect planted, every area passed.
+
+| Defect planted | File | Test area | Result |
+|---|---|---|---|
+| Remove the file-size check | app/api/files/route.ts | uploads | first SURVIVED (8 pass); after the new "just over the limit" test: KILLED (8 pass, 1 fail) |
+| Read a file by ref without the organisation | app/api/files/[ref]/route.ts | tenant-isolation | KILLED (4 pass, 1 fail) |
+| Skip the Stripe event replay check | app/api/billing/webhook/route.ts | billing-webhook | KILLED (7 pass, 1 fail) |
+| Refund without claiming the paid status | lib/server/billing.ts | refunds | KILLED (4 pass, 1 fail) |

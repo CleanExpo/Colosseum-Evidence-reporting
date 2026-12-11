@@ -39,6 +39,15 @@ test('a file over the size limit is refused', async () => {
   assert.equal(r.status, 413)
 })
 
+// The request-size precheck allows 1 MB of slack for form overhead, so only the file-size check
+// stops a file just over the limit. A mutation run showed the test above could not see that check.
+test('a file just over the size limit is refused even inside the request slack', async () => {
+  const { client } = await register()
+  const justOver = Buffer.alloc(1024 * 1024 + 50 * 1024, 0x61) // 1.05 MB against UPLOAD_MAX_MB=1
+  const r = await upload(client, { name: 'just-over.txt', type: 'text/plain', bytes: justOver })
+  assert.equal(r.status, 413)
+})
+
 test('an upload to a job that does not exist is refused', async () => {
   const { client } = await register()
   const r = await upload(client, { jobRef: `NOPE-${uid()}` })
