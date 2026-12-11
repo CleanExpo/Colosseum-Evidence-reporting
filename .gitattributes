@@ -1,0 +1,18 @@
+# One line-ending rule for the whole repo (UNI-3896): every text file is stored with LF.
+# CI fails if a tracked text file is stored with CRLF (scripts/unite/check-line-endings.mjs).
+* text=auto eol=lf
+
+# Done-harness files are written by donectl, and its integrity checks read their exact bytes. Never convert them.
+.claude/done/** -text
+
+# Binary files.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.docx binary
+*.woff binary
+*.woff2 binary
