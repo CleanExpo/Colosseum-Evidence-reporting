@@ -47,7 +47,7 @@ const testEnv = {
   STRIPE_SECRET_KEY: `sk_test_fictional_${randomBytes(12).toString('hex')}`,
   STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   SALES_OPEN: 'true', // the main server tests the world after release; the closed server below tests the shipped default
-  OPENAI_API_KEY: '',
+  OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '',
   MAILTRAP_API_TOKEN: MAILTRAP_TOKEN, MAIL_FROM: 'Colosseum Test <no-reply@example.test>', MAILTRAP_API_BASE: `http://127.0.0.1:${mailPort}`,
   UPLOAD_MAX_MB: '1',
   LOG_LEVEL: 'warn',

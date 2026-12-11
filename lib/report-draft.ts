@@ -1,5 +1,5 @@
 // Narrative parts of the report: executive summary, key observations and next steps.
-// Drafted by OpenAI when a key is set on the server, otherwise built from the job data.
+// Drafted by the configured AI provider when a key is set on the server, otherwise built from the job data.
 // Either way the draft is a starting point the reviewer edits and signs off.
 
 import { recordTime, type Finding, type Job, type RecordItem } from '@/lib/demo-data'
