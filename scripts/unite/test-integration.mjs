@@ -10,6 +10,7 @@ import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { assertThrowawayDatabase, selectAreas } from './test-db-guard.mjs'
 
 const isWin = process.platform === 'win32'
 const npx = isWin ? 'npx.cmd' : 'npx'
@@ -19,6 +20,12 @@ const useServiceDb = process.env.CI_POSTGRES === '1'
 const container = `colosseum-test-${randomBytes(3).toString('hex')}`
 const pgPort = 55000 + Math.floor(Math.random() * 900)
 const DATABASE_URL = useServiceDb ? process.env.DATABASE_URL : `postgresql://postgres:postgres@localhost:${pgPort}/colosseum_test`
+// Refuse before anything starts: a non-throwaway database, or a TEST_ONLY that selects nothing real.
+let selected
+try {
+  assertThrowawayDatabase(DATABASE_URL)
+  selected = selectAreas(process.env.TEST_ONLY, readdirSync('tests/integration').filter(f => f.endsWith('.test.mjs')).map(f => f.replace('.test.mjs', '')).sort())
+} catch (e) { console.error(`test:integration refused: ${e.message}`); process.exit(2) }
 const WEBHOOK_SECRET = `whsec_test_${randomBytes(18).toString('hex')}`
 
 const testEnv = {
@@ -69,10 +76,8 @@ server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-
 await waitFor(async () => (await fetch(`${BASE}/api/health`)).ok, 'app health')
 
 // 3. Tests, one area per file
-// TEST_ONLY=auth,exports runs a subset (used for mutation checks); unset runs everything.
-const only = (process.env.TEST_ONLY || '').split(',').filter(Boolean)
-const files = readdirSync('tests/integration').filter(f => f.endsWith('.test.mjs'))
-  .filter(f => only.length === 0 || only.includes(f.replace('.test.mjs', ''))).sort()
+// TEST_ONLY=auth,exports runs a subset (used for mutation checks); unset runs everything. Checked at start-up.
+const files = selected.map(a => `${a}.test.mjs`)
 const areas = {}
 let failedFiles = 0
 for (const f of files) {

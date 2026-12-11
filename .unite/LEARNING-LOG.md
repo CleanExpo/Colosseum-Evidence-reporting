@@ -5,3 +5,6 @@
 - The mutation check found a blind test: the upload-size test sent 2 MB, which the request-size precheck (limit plus 1 MB slack) already refused, so removing the real file-size check changed nothing. Fixed with a 1.05 MB test. Lesson: a size test must sit inside the slack of any earlier check.
 - Next.js (Turbopack) will not build through a junction-linked node_modules. A mutation worktree needs its own install.
 - npm ci used to fail at prisma generate without DATABASE_URL (prisma.config.ts used the strict env() helper). Fixed: the config reads it only when present. Proven: generate without DATABASE_URL exit 1 before, exit 0 after.
+- Review discovery round found the CI coverage step was a copy of the C3 rule and had lost the "todo id must exist" check. Design fix: one owner (scripts/unite/check-test-results.mjs), called by both CI and C3. Kind to watch: copied rules drift.
+- `cmd | tee log` in a GitHub Actions step hides the command's failure unless the step uses `shell: bash` (which adds pipefail).
+- The integration harness now refuses any database that is not local and named *_test, before migrations run.

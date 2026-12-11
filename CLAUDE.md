@@ -25,6 +25,7 @@ Read these files at start, and append to them as you work:
 
 - `npm run typecheck`
 - `npm run test:integration` starts a throwaway Postgres in Docker, builds the app, starts it, and runs `tests/integration/*.test.mjs` against it. Results land in `.unite/test-results.json`.
-- `npm ci` needs `DATABASE_URL` set (any placeholder), because `prisma generate` runs on install.
+- `npm ci` works without `DATABASE_URL`; commands that touch a database (migrate, seed, the app) still need it.
+- `npm run test:harness` checks that the integration harness refuses a real database.
 - CI (`.github/workflows/ci.yml`) runs typecheck, build, integration tests and the smoke test on every push.
 - `REVIEW.md` holds the review rules for this repo.

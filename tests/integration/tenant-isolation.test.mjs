@@ -51,3 +51,18 @@ test('another business cannot export against my job by sending its ref', async (
   const wa = await workspace(a.client)
   assert.equal(wa.store.exports.length, 0)
 })
+
+test('another business cannot export a job that only I hold', async () => {
+  const a = await register(); const b = await register()
+  const orgB = await orgIdOf(b.email)
+  const ref = `ONLYA-${uid()}`
+  const job = { id: ref, name: 'Fictional job held by A only', address: '', client: '', incidentDate: '', assigned: '', description: '', status: 'Evidence gathering', updated: 'Just now' }
+  assert.equal((await a.client.call('/api/workspace/sync', { method: 'PUT', json: { jobs: { upsert: [job], remove: [] } } })).status, 200)
+  const creditsB = await credits(orgB)
+  const r = await b.client.call('/api/reports/export', { method: 'POST', json: { jobRef: ref, mode: 'free' } })
+  assert.equal(r.status, 404)
+  assert.equal((await workspace(a.client)).store.exports.length, 0)
+  assert.equal((await workspace(b.client)).store.exports.length, 0)
+  assert.equal(await credits(orgB), creditsB)
+  assert.equal((await a.client.call('/api/reports/export', { method: 'POST', json: { jobRef: ref, mode: 'free' } })).status, 200)
+})

@@ -30,6 +30,12 @@ jobs:
         with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
+      - name: Harness safety tests (refuses a real database or an empty selection)
+        run: npm run test:harness
+      - name: Done checks C1 (safety-net documents) and C4 (promise map)
+        run: |
+          node .claude/done/checks/c1-docs.mjs
+          node .claude/done/checks/c4-promises.mjs
 
   build:
     runs-on: ubuntu-latest
@@ -63,14 +69,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Integration suite (real app, disposable Postgres)
         run: npm run test:integration
-      - name: Check coverage of the six areas (no skips, every known defect tied to the promise map)
-        run: |
-          node -e "
-          const r=require('./.unite/test-results.json');
-          const need=['auth','tenant-isolation','uploads','billing-webhook','refunds','exports'];
-          let bad=0;
-          for (const a of need){const s=r.areas[a]; if(!s||s.pass<2||s.skip>0||s.fail>0){console.error('area',a,JSON.stringify(s));bad++} for(const t of (s?.todos||[])) if(!/PM-\d+/.test(t)){console.error('todo without PM id',t);bad++}}
-          console.log(JSON.stringify(r.areas,null,1)); process.exit(bad?1:0)"
+      - name: Check coverage of the six areas (shared rule, scripts/unite/check-test-results.mjs)
+        run: node scripts/unite/check-test-results.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: integration-results, path: .unite/test-results.json, if-no-files-found: error }
@@ -103,6 +103,8 @@ jobs:
           for i in $(seq 1 60); do curl -fsS http://localhost:3000/api/health >/dev/null && exit 0; sleep 2; done
           cat server.log; exit 1
       - name: Smoke test (scripts/smoke-test.mjs)
+        # shell: bash runs with -eo pipefail, so a failed smoke test is not hidden by tee.
+        shell: bash
         run: |
           node scripts/smoke-test.mjs http://localhost:3000 | tee smoke.log
           echo "SKIPPED checks (no Stripe/OpenAI keys in CI, covered by the integration suite where possible):"
