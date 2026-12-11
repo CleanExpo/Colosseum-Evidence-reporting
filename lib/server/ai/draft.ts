@@ -4,7 +4,7 @@ import { sanitiseDraft, templateDraft, type DraftRequest, type ReportDraft } fro
 import { log } from '@/lib/server/log'
 import { createAnthropicProvider } from './anthropic'
 import { createOpenAiProvider } from './openai'
-import { AiFailure, DRAFT_INSTRUCTIONS, type DraftProvider, type DraftUsage } from './provider'
+import { AiFailure, DRAFT_INSTRUCTIONS, DraftOutputSchema, type DraftProvider, type DraftUsage } from './provider'
 
 export const AI_UNAVAILABLE_NOTE = 'AI drafting is unavailable right now, so this is the template draft.'
 
@@ -35,14 +35,19 @@ export function selectProvider(config: AiConfig, fetchImpl?: typeof fetch): Draf
 
 const stamp = () => new Date().toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' })
 
-// Record ids in this app are DOC-<number> (the app finds references with /DOC-\d+/). Returns every DOC id that the
-// draft's text names but the request does not hold. The refs lists are already filtered by sanitiseDraft; this covers
-// the prose, so an AI draft can never point the reader at a record that is not in the job.
-export function inventedRecordIds(draft: Pick<ReportDraft, 'executiveSummary' | 'keyObservations' | 'nextSteps'>, body: DraftRequest): string[] {
-  const known = new Set(body.records.map(r => r.id.toUpperCase()))
+// Any token shaped like an identifier: letters, a hyphen, then letters, digits, dots or hyphens, with at least one
+// digit (DOC-015, F-01, CL-2025-041, REC-9, DOC-999A, DOC-001.1). Plain hyphenated words ("re-entry") have no digit.
+const ID_SHAPE = /\b[A-Za-z]{1,12}-[A-Za-z0-9][A-Za-z0-9.-]*/g
+
+// Allow-list: returns every identifier-shaped token in the draft's prose that is not an id the request holds (the
+// job, a record or a finding). The refs lists are already filtered by sanitiseDraft; this covers the prose, so an AI
+// draft can never point the reader at a record, finding or job that is not in the request, whatever shape the id has.
+// It fails closed: a token like "COVID-19" also sends the user to the template draft.
+export function unknownIdentifiers(draft: Pick<ReportDraft, 'executiveSummary' | 'keyObservations' | 'nextSteps'>, body: DraftRequest): string[] {
+  const held = new Set([body.job.id, ...body.records.map(r => r.id), ...body.findings.map(f => f.id)].map(id => id.trim().toUpperCase()))
   const prose = [draft.executiveSummary, ...draft.keyObservations.map(o => o.text), ...draft.nextSteps.flatMap(s => [s.action, s.holder])].join('\n')
-  const named = (prose.match(/\bDOC-\d+\b/gi) ?? []).map(id => id.toUpperCase())
-  return Array.from(new Set(named.filter(id => !known.has(id))))
+  const named = (prose.match(ID_SHAPE) ?? []).map(t => t.replace(/[.-]+$/, '').toUpperCase()).filter(t => /\d/.test(t))
+  return Array.from(new Set(named.filter(id => !held.has(id))))
 }
 
 export async function draftReport(body: DraftRequest, config: AiConfig, fetchImpl?: typeof fetch): Promise<DraftOutcome> {
@@ -52,9 +57,10 @@ export async function draftReport(body: DraftRequest, config: AiConfig, fetchImp
   const started = performance.now()
   try {
     const { output, usage } = await provider.generate({ instructions: DRAFT_INSTRUCTIONS, jobJson: JSON.stringify(body) })
-    const draft: ReportDraft = { ...sanitiseDraft(output as Parameters<typeof sanitiseDraft>[0], body), source: 'ai', model: provider.model, generatedAt: stamp() }
-    if (!draft.executiveSummary) throw new AiFailure('invalid_output')
-    if (inventedRecordIds(draft, body).length) throw new AiFailure('invalid_output')
+    const parsed = DraftOutputSchema.safeParse(output)
+    if (!parsed.success) throw new AiFailure('invalid_output')
+    const draft: ReportDraft = { ...sanitiseDraft(parsed.data, body), source: 'ai', model: provider.model, generatedAt: stamp() }
+    if (unknownIdentifiers(draft, body).length) throw new AiFailure('invalid_output')
     return { ok: true, draft, model: provider.model, usage, ms: Math.round(performance.now() - started) }
   } catch (error) {
     const failure = error instanceof AiFailure ? error : new AiFailure('invalid_output')

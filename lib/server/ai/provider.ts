@@ -1,5 +1,6 @@
 // One small interface between the report-draft route and whichever AI provider is configured.
 // The route never imports a vendor SDK. Adapters live beside this file.
+import { z } from 'zod'
 
 export const DRAFT_INSTRUCTIONS = `You draft the narrative parts of an evidence review report for an Australian restoration business (water damage, mould and indoor-air jobs).
 The draft is never a final report and never a health, clearance or compliance finding. A named human reviewer reads, edits and signs it.
@@ -26,6 +27,17 @@ export const DRAFT_SCHEMA = {
     nextSteps: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['action', 'holder', 'priority', 'refs'], properties: { action: { type: 'string' }, holder: { type: 'string' }, priority: { type: 'string', enum: ['High', 'Medium', 'Low'] }, refs: { type: 'array', items: { type: 'string' } } } } },
   },
 } as const
+
+// The one owner of what an AI answer must look like on our side. Every provider's output is parsed with it before
+// use: a wrong type, a missing list, an empty summary or an extra field is invalid output, so the user gets the
+// template draft. DRAFT_SCHEMA above is what the provider is asked for; a unit test keeps the two in step.
+const filled = z.string().trim().min(1)
+const refList = z.array(z.string())
+export const DraftOutputSchema = z.strictObject({
+  executiveSummary: filled,
+  keyObservations: z.array(z.strictObject({ text: filled, refs: refList })).min(1),
+  nextSteps: z.array(z.strictObject({ action: filled, holder: z.string(), priority: z.enum(['High', 'Medium', 'Low']), refs: refList })),
+})
 
 // Why an AI call failed. Only these codes are ever logged or shown, never the vendor's raw message.
 export type AiFailureCode = 'no_key' | 'auth' | 'rate_limit' | 'credit' | 'network' | 'timeout' | 'refusal' | 'max_tokens' | 'invalid_output' | 'http_error'
