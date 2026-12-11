@@ -44,11 +44,10 @@ export function withNeutralNote(m: Message): Message {
   }
 }
 
-// Removes every copy of the token from a string, then shortens it. Shortening first could cut the token in two
-// and leave its first part in the log.
-export function redact(s: string, token: string, max = 300): string {
-  return s.split(token).join('[redacted]').slice(0, max)
-}
+// Why a send failed. A failed or unsent email logs only these words and the HTTP status. Nothing from the message
+// (subject, body, recipient) and nothing from Mailtrap (error body or message) is logged: any of them can carry the
+// token or a reset link. Allow-list, so nothing new can leak.
+export type MailFailure = 'http_error' | 'timeout' | 'network'
 
 export function mailEndpoint(o: Pick<MailOptions, 'sandboxId' | 'apiBase'>): string {
   const base = (o.apiBase || (o.sandboxId ? SANDBOX_BASE : LIVE_BASE)).replace(/\/+$/, '')
@@ -59,12 +58,11 @@ export async function sendMail(message: Message, o: MailOptions): Promise<SendRe
   const from = o.from ? parseFrom(o.from) : null
   if (!o.token || !from) {
     const why = !o.token ? 'MAILTRAP_API_TOKEN is not set' : 'MAIL_FROM is not set or not valid'
-    if (o.nodeEnv === 'production') o.log.warn(`Email not sent: ${why}`, { subject: message.subject })
+    if (o.nodeEnv === 'production') o.log.warn(`Email not sent: ${why}`)
     else o.print?.(`\n──── Email (not sent, ${why}) ────\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n─────────────────────────────────────────────\n`)
     return { sent: false }
   }
   const out = withNeutralNote(message)
-  const token = o.token
   try {
     const res = await (o.fetch ?? fetch)(mailEndpoint(o), {
       method: 'POST',
@@ -73,12 +71,14 @@ export async function sendMail(message: Message, o: MailOptions): Promise<SendRe
       signal: AbortSignal.timeout(15_000),
     })
     if (!res.ok) {
-      o.log.error('Email send failed', { status: res.status, detail: redact(await res.text().catch(() => ''), token), subject: message.subject })
+      const reason: MailFailure = 'http_error'
+      o.log.error('Email send failed', { status: res.status, reason })
       return { sent: false }
     }
     return { sent: true }
   } catch (e) {
-    o.log.error('Email send failed', { detail: redact(e instanceof Error ? `${e.name}: ${e.message}` : 'unknown error', token), subject: message.subject })
+    const reason: MailFailure = e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'network'
+    o.log.error('Email send failed', { reason })
     return { sent: false }
   }
 }
