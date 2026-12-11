@@ -6,6 +6,7 @@
 //   POST /api/send   records the request and answers like Mailtrap does ({ success, message_ids })
 //   GET  /__sent     the recorded requests (the tests read it)
 // A recipient whose address starts with "fail-" gets Mailtrap's documented error shape with HTTP 500.
+// A recipient whose address starts with "slow-" is answered after 2 seconds (timing tests).
 import { createServer } from 'node:http'
 
 const port = Number(process.argv[2])
@@ -22,6 +23,7 @@ createServer((req, res) => {
       let body = null; try { body = JSON.parse(raw) } catch { /* recorded as null */ }
       sent.push({ authorization: req.headers.authorization ?? null, contentType: req.headers['content-type'] ?? null, body })
       if (body?.to?.[0]?.email?.startsWith('fail-')) return send(500, { success: false, errors: ['fake mailbox: forced failure'] })
+      if (body?.to?.[0]?.email?.startsWith('slow-')) return void setTimeout(() => send(200, { success: true, message_ids: ['fake-slow'] }), 2000)
       return send(200, { success: true, message_ids: ['fake-1'] })
     }
     send(404, { success: false, errors: ['not found'] })

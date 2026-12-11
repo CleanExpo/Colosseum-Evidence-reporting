@@ -2,7 +2,7 @@
 // Node strips the TypeScript types on import, so the real module is what runs here.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sendMail, mailEndpoint, parseFrom, reportWordingProblem, NEUTRAL_REPORT_NOTE, LIVE_BASE, SANDBOX_BASE } from '../../lib/server/mailtrap.ts'
+import { sendMail, mailEndpoint, parseFrom, withNeutralNote, NEUTRAL_REPORT_NOTE, LIVE_BASE, SANDBOX_BASE } from '../../lib/server/mailtrap.ts'
 import { resetPasswordEmail } from '../../lib/server/email-templates.ts'
 
 const TOKEN = 'fictional_token_0123456789abcdef' // gitleaks:allow (fictional test value, never a real token)
@@ -33,8 +33,9 @@ test('successful send: exact endpoint, auth header, from/to/subject/body', async
   assert.deepEqual(JSON.parse(init.body), {
     from: { email: 'no-reply@example.test', name: 'Colosseum' },
     to: [{ email: 'alex@example.test' }],
-    subject: msg.subject, text: msg.text, html: msg.html,
+    subject: msg.subject, text: withNeutralNote(msg).text, html: withNeutralNote(msg).html,
   })
+  assert.ok(JSON.parse(init.body).text.startsWith(msg.text), 'the template text comes first, unchanged')
   assert.ok(!everything(h).includes(TOKEN), 'token must never be logged')
 })
 
@@ -100,24 +101,16 @@ test('parseFrom handles named and bare addresses', () => {
   assert.equal(parseFrom('nope'), null)
 })
 
-test('wording rule: a body that mentions a report needs the neutral evidence report wording, otherwise it is not sent', async () => {
-  const bad = { ...msg, text: 'Your report is ready.', html: '<p>Your report is ready.</p>' }
-  assert.match(reportWordingProblem(bad), /neutral evidence report/)
+test('wording rule: the founder wording is exact, and a report email goes out with it', async () => {
+  assert.equal(NEUTRAL_REPORT_NOTE, 'Every Colosseum report is a neutral evidence report. It is not a final report, and it is not a health, clearance or compliance finding.')
   const h = harness()
-  assert.deepEqual(await sendMail(bad, h.opts), { sent: false })
-  assert.equal(h.calls.length, 0)
-  assert.equal(h.logs[0][0], 'error')
-
-  const good = { ...msg, text: `Your report is ready. ${NEUTRAL_REPORT_NOTE}`, html: `<p>Your report is ready. ${NEUTRAL_REPORT_NOTE}</p>` }
-  assert.equal(reportWordingProblem(good), null)
-  const h2 = harness()
-  assert.deepEqual(await sendMail(good, h2.opts), { sent: true })
-  assert.equal(NEUTRAL_REPORT_NOTE, 'This is a neutral evidence report, not a final report and not a health, clearance or compliance finding.')
+  assert.deepEqual(await sendMail({ ...msg, text: 'Your report is ready.', html: '<p>Your report is ready.</p>' }, h.opts), { sent: true })
+  const body = JSON.parse(h.calls[0].init.body)
+  assert.ok(body.text.includes(NEUTRAL_REPORT_NOTE) && body.html.includes(NEUTRAL_REPORT_NOTE))
 })
 
-test('the real password reset template does not mention a report and sends as-is', async () => {
+test('the real password reset template sends, with its link and the neutral wording', async () => {
   const t = resetPasswordEmail('Alex Tester', 'https://app.example.test/reset-password?token=abc')
-  assert.equal(reportWordingProblem(t), null)
   const h = harness()
   assert.deepEqual(await sendMail({ to: 'alex@example.test', ...t }, h.opts), { sent: true })
   assert.match(JSON.parse(h.calls[0].init.body).text, /reset-password\?token=abc/)

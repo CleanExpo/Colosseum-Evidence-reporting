@@ -1,6 +1,6 @@
 // Starts a password reset. Always answers the same way, so it can't be used to find out who has an account.
 import { createHash, randomBytes } from 'node:crypto'
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { audit } from '@/lib/server/audit'
 import { appUrl } from '@/lib/server/billing'
@@ -22,14 +22,22 @@ export const POST = handle(async (request: Request) => {
 
   const user = await db.user.findUnique({ where: { email }, select: { id: true, name: true, email: true, organisationId: true } })
   if (user) {
-    const token = randomBytes(32).toString('base64url')
-    await db.$transaction([
-      db.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } }),
-      db.passwordResetToken.create({ data: { userId: user.id, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: new Date(Date.now() + RESET_TTL_MS) } }),
-    ])
-    const link = `${appUrl(request)}/reset-password?token=${token}`
-    const { sent } = await sendEmail({ to: user.email, ...resetPasswordEmail(user.name, link) })
-    await audit('auth.password_reset_requested', { request, organisationId: user.organisationId, userId: user.id, meta: { emailed: sent } })
+    // Runs after the answer is sent (Next.js after()), so a known address answers as fast as an unknown one even
+    // when the mail server is slow. A failure here is logged; the person can ask again.
+    const base = appUrl(request)
+    after(async () => {
+      try {
+        const token = randomBytes(32).toString('base64url')
+        await db.$transaction([
+          db.passwordResetToken.deleteMany({ where: { userId: user.id, usedAt: null } }),
+          db.passwordResetToken.create({ data: { userId: user.id, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: new Date(Date.now() + RESET_TTL_MS) } }),
+        ])
+        const { sent } = await sendEmail({ to: user.email, ...resetPasswordEmail(user.name, `${base}/reset-password?token=${token}`) })
+        await audit('auth.password_reset_requested', { request, organisationId: user.organisationId, userId: user.id, meta: { emailed: sent } })
+      } catch (e) {
+        log.error('Password reset follow-up failed', { detail: e instanceof Error ? e.name : 'unknown error' })
+      }
+    })
   } else {
     log.info('Password reset asked for unknown email')
   }

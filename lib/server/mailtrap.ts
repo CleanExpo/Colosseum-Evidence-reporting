@@ -7,8 +7,11 @@
 export const LIVE_BASE = 'https://send.api.mailtrap.io'
 export const SANDBOX_BASE = 'https://sandbox.api.mailtrap.io'
 
-// Any email that mentions a report must carry this wording (founder rule: evidence reports are neutral).
-export const NEUTRAL_REPORT_NOTE = 'This is a neutral evidence report, not a final report and not a health, clearance or compliance finding.'
+// Founder rule: every email says that Colosseum reports are neutral evidence reports. The sender adds this line to
+// every email itself (withNeutralNote), so no template, HTML trick or person's name can produce an email without it.
+// Worded so it is true in any email, including one that is not about a report (a password reset).
+export const NEUTRAL_REPORT_NOTE = 'Every Colosseum report is a neutral evidence report. It is not a final report, and it is not a health, clearance or compliance finding.'
+const NOTE_TEXT = NEUTRAL_REPORT_NOTE
 
 export type Message = { to: string; subject: string; html: string; text: string }
 export type MailLog = { warn: (msg: string, meta?: Record<string, unknown>) => void; error: (msg: string, meta?: Record<string, unknown>) => void }
@@ -30,11 +33,21 @@ export function parseFrom(from: string): { email: string; name?: string } | null
   return /^[^<>\s@]+@[^<>\s@]+$/.test(from.trim()) ? { email: from.trim() } : null
 }
 
-export function reportWordingProblem(m: Pick<Message, 'text' | 'html'>): string | null {
-  for (const [part, body] of [['text', m.text], ['html', m.html]] as const) {
-    if (/\breports?\b/i.test(body) && !body.includes(NEUTRAL_REPORT_NOTE)) return `${part} mentions a report without the neutral evidence report wording`
+// Adds the neutral line to both bodies. HTML comments are removed first: a comment left open by a template would
+// otherwise hide the line. Templates are internal code (lib/server/email-templates.ts) and escape every user value.
+export function withNeutralNote(m: Message): Message {
+  const html = m.html.replace(/<!--[\s\S]*?(?:-->|$)/g, '')
+  return {
+    ...m,
+    text: `${m.text}\n\n${NOTE_TEXT}\n`,
+    html: `${html}\n<p style="font-size:12px;line-height:1.5;color:#475569;margin:24px 0 0">${NOTE_TEXT}</p>`,
   }
-  return null
+}
+
+// Removes every copy of the token from a string, then shortens it. Shortening first could cut the token in two
+// and leave its first part in the log.
+export function redact(s: string, token: string, max = 300): string {
+  return s.split(token).join('[redacted]').slice(0, max)
 }
 
 export function mailEndpoint(o: Pick<MailOptions, 'sandboxId' | 'apiBase'>): string {
@@ -50,24 +63,22 @@ export async function sendMail(message: Message, o: MailOptions): Promise<SendRe
     else o.print?.(`\n──── Email (not sent, ${why}) ────\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n─────────────────────────────────────────────\n`)
     return { sent: false }
   }
-  const problem = reportWordingProblem(message)
-  if (problem) { o.log.error('Email not sent: wording rule', { subject: message.subject, problem }); return { sent: false } }
-
-  const scrub = (s: string) => s.split(o.token!).join('[redacted]')
+  const out = withNeutralNote(message)
+  const token = o.token
   try {
     const res = await (o.fetch ?? fetch)(mailEndpoint(o), {
       method: 'POST',
       headers: { Authorization: `Bearer ${o.token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ from, to: [{ email: message.to }], subject: message.subject, text: message.text, html: message.html }),
+      body: JSON.stringify({ from, to: [{ email: out.to }], subject: out.subject, text: out.text, html: out.html }),
       signal: AbortSignal.timeout(15_000),
     })
     if (!res.ok) {
-      o.log.error('Email send failed', { status: res.status, detail: scrub((await res.text().catch(() => '')).slice(0, 300)), subject: message.subject })
+      o.log.error('Email send failed', { status: res.status, detail: redact(await res.text().catch(() => ''), token), subject: message.subject })
       return { sent: false }
     }
     return { sent: true }
   } catch (e) {
-    o.log.error('Email send failed', { detail: scrub(e instanceof Error ? `${e.name}: ${e.message}` : 'unknown error'), subject: message.subject })
+    o.log.error('Email send failed', { detail: redact(e instanceof Error ? `${e.name}: ${e.message}` : 'unknown error', token), subject: message.subject })
     return { sent: false }
   }
 }
