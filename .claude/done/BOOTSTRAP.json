@@ -1,0 +1,19 @@
+{
+  "at_utc": "2026-12-11T04:46:53Z",
+  "authorised_by": "Phill, Colosseum finish brief; Linear UNI-3884",
+  "branch": "uni-3884-door-safety-net",
+  "created": [
+    ".claude\\done",
+    ".claude\\done\\protocol",
+    ".claude\\done\\schemas",
+    ".claude\\done\\bin",
+    ".claude\\done\\work",
+    ".claude\\done\\ACTIVE.json",
+    ".claude\\done\\BOOTSTRAP.json"
+  ],
+  "event": "done-bootstrap",
+  "git_root": "C:/Users/Disaster Recovery 4/colosseum-work/Colosseum-Evidence-reporting",
+  "head": "0f573dc423d6014dc1205de68352d94fb3f6a97f",
+  "remote_origin": "git@github.com:CleanExpo/Colosseum-Evidence-reporting.git",
+  "schema": "done/1"
+}

@@ -1,0 +1,98 @@
+// Integration test harness: the real app against a disposable Postgres.
+//
+//   npm run test:integration
+//
+// Starts Postgres 16 in Docker (or uses DATABASE_URL when CI_POSTGRES=1, for GitHub's service container),
+// applies the Prisma migrations, builds and starts the app with fictional test settings, runs every
+// tests/integration/*.test.mjs file with Node's own test runner, writes .unite/test-results.json, and
+// cleans up. Nothing here touches a real database, Stripe account, model provider or mailbox.
+import { spawn, spawnSync, execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { readdirSync, writeFileSync, mkdirSync } from 'node:fs'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { assertThrowawayDatabase, selectAreas } from './test-db-guard.mjs'
+
+const isWin = process.platform === 'win32'
+const npx = isWin ? 'npx.cmd' : 'npx'
+const port = 3100 + Math.floor(Math.random() * 800)
+const BASE = `http://localhost:${port}`
+const useServiceDb = process.env.CI_POSTGRES === '1'
+const container = `colosseum-test-${randomBytes(3).toString('hex')}`
+const pgPort = 55000 + Math.floor(Math.random() * 900)
+const DATABASE_URL = useServiceDb ? process.env.DATABASE_URL : `postgresql://postgres:postgres@localhost:${pgPort}/colosseum_test`
+// Refuse before anything starts: a non-throwaway database, or a TEST_ONLY that selects nothing real.
+let selected
+try {
+  assertThrowawayDatabase(DATABASE_URL)
+  selected = selectAreas(process.env.TEST_ONLY, readdirSync('tests/integration').filter(f => f.endsWith('.test.mjs')).map(f => f.replace('.test.mjs', '')).sort())
+} catch (e) { console.error(`test:integration refused: ${e.message}`); process.exit(2) }
+const WEBHOOK_SECRET = `whsec_test_${randomBytes(18).toString('hex')}`
+
+const testEnv = {
+  ...process.env,
+  NODE_ENV: 'production',
+  DATABASE_URL,
+  JWT_SECRET: randomBytes(36).toString('base64'),
+  APP_URL: BASE,
+  // Fictional Stripe test-mode values: the webhook only checks signatures locally, so no Stripe call is made.
+  STRIPE_SECRET_KEY: `sk_test_fictional_${randomBytes(12).toString('hex')}`,
+  STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  OPENAI_API_KEY: '', RESEND_API_KEY: '',
+  UPLOAD_MAX_MB: '1',
+  LOG_LEVEL: 'warn',
+  NEXT_TELEMETRY_DISABLED: '1',
+}
+
+let server = null
+function cleanup() {
+  if (server && !server.killed) { try { isWin ? spawnSync('taskkill', ['/pid', String(server.pid), '/T', '/F']) : process.kill(-server.pid) } catch { /* already gone */ } }
+  if (!useServiceDb) spawnSync('docker', ['rm', '-f', container], { stdio: 'ignore' })
+}
+process.on('exit', cleanup)
+process.on('SIGINT', () => process.exit(130))
+
+function run(cmd, args, label) {
+  const r = spawnSync(cmd, args, { stdio: 'inherit', env: testEnv, shell: isWin })
+  if (r.status !== 0) { console.error(`${label} failed (exit ${r.status})`); process.exit(1) }
+}
+
+async function waitFor(check, label, ms = 90_000) {
+  const until = Date.now() + ms
+  while (Date.now() < until) { if (await check().catch(() => false)) return; await sleep(500) }
+  console.error(`timed out waiting for ${label}`); process.exit(1)
+}
+
+// 1. Database
+if (!useServiceDb) {
+  run('docker', ['run', '-d', '--rm', '--name', container, '-e', 'POSTGRES_PASSWORD=postgres', '-e', 'POSTGRES_DB=colosseum_test', '-p', `${pgPort}:5432`, 'postgres:16-alpine'], 'docker run')
+  await waitFor(async () => spawnSync('docker', ['exec', container, 'pg_isready', '-U', 'postgres', '-d', 'colosseum_test']).status === 0, 'postgres')
+  await sleep(1000)
+}
+run(npx, ['prisma', 'migrate', 'deploy'], 'prisma migrate deploy')
+
+// 2. App
+if (process.env.SKIP_BUILD !== '1') run('npm', ['run', 'build'], 'build')
+server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: testEnv, stdio: ['ignore', 'inherit', 'inherit'], detached: !isWin })
+await waitFor(async () => (await fetch(`${BASE}/api/health`)).ok, 'app health')
+
+// 3. Tests, one area per file
+// TEST_ONLY=auth,exports runs a subset (used for mutation checks); unset runs everything. Checked at start-up.
+const files = selected.map(a => `${a}.test.mjs`)
+const areas = {}
+let failedFiles = 0
+for (const f of files) {
+  const area = f.replace('.test.mjs', '')
+  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=tap', `tests/integration/${f}`], {
+    env: { ...testEnv, TEST_BASE_URL: BASE, TEST_DATABASE_URL: DATABASE_URL, TEST_WEBHOOK_SECRET: WEBHOOK_SECRET }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+  })
+  process.stdout.write(r.stdout); process.stderr.write(r.stderr)
+  const num = k => Number(new RegExp(`^# ${k} (\\d+)`, 'm').exec(r.stdout)?.[1] ?? 0)
+  const todos = [...r.stdout.matchAll(/^\s*(?:not )?ok \d+ - (.*?) # TODO(.*)$/gm)].map(m => `${m[1].trim()} | ${m[2].trim()}`)
+  areas[area] = { pass: num('pass') - todos.length, fail: num('fail'), skip: num('skipped'), todo: num('todo'), todos, exit: r.status }
+  if (r.status !== 0) failedFiles++
+}
+const headSha = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD']).toString().trim() } catch { return null } })()
+mkdirSync('.unite', { recursive: true })
+writeFileSync('.unite/test-results.json', JSON.stringify({ headSha, ranAt: new Date().toISOString(), node: process.version, areas }, null, 2) + '\n')
+console.log('\nSummary:', JSON.stringify(Object.fromEntries(Object.entries(areas).map(([a, s]) => [a, `${s.pass} pass, ${s.fail} fail, ${s.skip} skip, ${s.todo} todo`])), null, 1))
+process.exit(failedFiles ? 1 : 0)

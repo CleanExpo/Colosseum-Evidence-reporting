@@ -1,0 +1,118 @@
+name: CI
+
+# Runs on every pull request and on pushes to any branch. Nothing here deploys, charges,
+# emails or calls a model provider: Stripe values are fictional test-mode strings, AI and email keys are empty.
+on:
+  pull_request:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  NEXT_TELEMETRY_DISABLED: '1'
+  # Prisma reads DATABASE_URL while installing; jobs that need a real database override it.
+  DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/none
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Harness safety tests (refuses a real database or an empty selection)
+        run: npm run test:harness
+      - name: Line endings (every tracked text file stored with LF, UNI-3896)
+        run: node scripts/unite/check-line-endings.mjs
+      - name: Done checks C1 (safety-net documents) and C4 (promise map)
+        run: |
+          node .claude/done/checks/c1-docs.mjs
+          node .claude/done/checks/c4-promises.mjs
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+        env:
+          JWT_SECRET: ci-build-only-not-a-secret-0123456789abcdef
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: colosseum_test }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CI_POSTGRES: '1'
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/colosseum_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Integration suite (real app, disposable Postgres)
+        run: npm run test:integration
+      - name: Check coverage of the six areas (shared rule, scripts/unite/check-test-results.mjs)
+        run: node scripts/unite/check-test-results.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: integration-results, path: .unite/test-results.json, if-no-files-found: error }
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: colosseum_smoke }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/colosseum_smoke
+      JWT_SECRET: ci-smoke-only-not-a-secret-0123456789abcdef
+      APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      # NODE_ENV=production makes npm ci skip devDependencies, and next build needs them (@tailwindcss/postcss).
+      - run: npm ci --include=dev --no-audit --no-fund
+      - run: npx prisma migrate deploy
+      - run: npm run build
+      - name: Start the app
+        run: |
+          nohup npx next start -p 3000 > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/api/health >/dev/null && exit 0; sleep 2; done
+          cat server.log; exit 1
+      - name: Smoke test (scripts/smoke-test.mjs)
+        # shell: bash runs with -eo pipefail, so a failed smoke test is not hidden by tee.
+        # The app log is printed here on failure. A separate `if: failure()` step would be skipped on every
+        # green run, and Done check C6 rightly refuses skipped steps (UNI-3894).
+        shell: bash
+        run: |
+          if ! node scripts/smoke-test.mjs http://localhost:3000 | tee smoke.log; then
+            echo "smoke test failed; app log follows"; cat server.log; exit 1
+          fi
+          echo "SKIPPED checks (no Stripe/OpenAI keys in CI, covered by the integration suite where possible):"
+          grep -c "SKIP" smoke.log || true
