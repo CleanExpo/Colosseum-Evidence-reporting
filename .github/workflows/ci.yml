@@ -94,7 +94,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
-      - run: npm ci --no-audit --no-fund
+      # NODE_ENV=production makes npm ci skip devDependencies, and next build needs them (@tailwindcss/postcss).
+      - run: npm ci --include=dev --no-audit --no-fund
       - run: npx prisma migrate deploy
       - run: npm run build
       - name: Start the app
@@ -104,10 +105,12 @@ jobs:
           cat server.log; exit 1
       - name: Smoke test (scripts/smoke-test.mjs)
         # shell: bash runs with -eo pipefail, so a failed smoke test is not hidden by tee.
+        # The app log is printed here on failure. A separate `if: failure()` step would be skipped on every
+        # green run, and Done check C6 rightly refuses skipped steps (UNI-3894).
         shell: bash
         run: |
-          node scripts/smoke-test.mjs http://localhost:3000 | tee smoke.log
+          if ! node scripts/smoke-test.mjs http://localhost:3000 | tee smoke.log; then
+            echo "smoke test failed; app log follows"; cat server.log; exit 1
+          fi
           echo "SKIPPED checks (no Stripe/OpenAI keys in CI, covered by the integration suite where possible):"
           grep -c "SKIP" smoke.log || true
-      - if: failure()
-        run: cat server.log
