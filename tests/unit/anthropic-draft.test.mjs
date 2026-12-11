@@ -3,7 +3,7 @@
 import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { draftReport, AI_UNAVAILABLE_NOTE } from '../../lib/server/ai/draft.ts'
+import { draftReport, selectProvider, AI_UNAVAILABLE_NOTE } from '../../lib/server/ai/draft.ts'
 import { ANTHROPIC_MODEL } from '../../lib/server/ai/anthropic.ts'
 
 const KEY = 'test-key-not-real-0001'
@@ -152,4 +152,11 @@ test('OpenAI is opt-in only: AI_PROVIDER=openai without an OpenAI key falls back
   const out = await draftReport(request, config({ AI_PROVIDER: 'openai', OPENAI_API_KEY: undefined }), f)
   assertFallback(out, 'no_key')
   assert.equal(f.calls.length, 0)
+})
+
+test('Claude stays the provider when an OpenAI key is also set (OpenAI only by AI_PROVIDER=openai)', () => {
+  const both = config({ OPENAI_API_KEY: 'test-openai-not-real-0002' }) // gitleaks:allow (fictional test value)
+  assert.equal(selectProvider(both).name, 'anthropic')
+  assert.equal(selectProvider(both).model, ANTHROPIC_MODEL)
+  assert.equal(selectProvider({ ...both, AI_PROVIDER: 'openai' }).name, 'openai')
 })
