@@ -1,6 +1,6 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { Client, register, upload, PNG, uid, db, orgIdOf, closeDb } from './helpers.mjs'
+import { Client, register, upload, PNG, uid, db, orgIdOf, closeDb, newJobRef } from './helpers.mjs'
 after(closeDb)
 
 test('a photo uploads and downloads byte for byte', async () => {
@@ -50,7 +50,7 @@ test('a file just over the size limit is refused even inside the request slack',
 
 test('an upload to a job that does not exist is refused', async () => {
   const { client } = await register()
-  const r = await upload(client, { jobRef: `NOPE-${uid()}` })
+  const r = await upload(client, { jobRef: newJobRef() })
   assert.equal(r.status, 404)
 })
 

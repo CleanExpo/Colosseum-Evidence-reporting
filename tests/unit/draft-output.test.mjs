@@ -12,14 +12,14 @@ import { DraftOutputSchema, DRAFT_SCHEMA } from '../../lib/server/ai/provider.ts
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/anthropic/success.json', import.meta.url), 'utf8'))
 const config = { AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'test-key-not-real-0002', ANTHROPIC_TIMEOUT_MS: 10_000, OPENAI_API_KEY: undefined, OPENAI_MODEL: 'unused', OPENAI_BASE_URL: 'https://unused.invalid/v1', OPENAI_TIMEOUT_MS: 10_000 }
 const request = {
-  job: { id: 'JOB-1', name: 'Example Street kitchen', address: '1 Example Street', client: 'Fictional Client', incidentDate: '01 Jan 2026', description: 'Fictional job.' },
+  job: { id: 'CL-2026-001', name: 'Example Street kitchen', address: '1 Example Street', client: 'Fictional Client', incidentDate: '01 Jan 2026', description: 'Fictional job.' },
   records: [
     { id: 'DOC-001', name: 'Moisture log', type: 'Moisture log', date: '02 Jan 2026', status: 'Received', excerpt: 'Raw readings.' },
     { id: 'DOC-002', name: 'Contractor note', type: 'Note', date: '03 Jan 2026', status: 'Received', excerpt: 'Reported burst pipe.' },
   ],
   findings: [{ id: 'F-01', title: 'Leak reported', body: 'Reported.', status: 'Under review', support: ['DOC-002'], conflict: [], gap: '', question: '', holder: '' }],
 }
-const ok = { executiveSummary: 'Two records were reviewed (DOC-001, DOC-002) for JOB-1.', keyObservations: [{ text: 'Finding F-01 rests on DOC-002.', refs: ['DOC-002'] }], nextSteps: [{ action: 'Ask for the re-entry note.', holder: 'Owner', priority: 'Low', refs: ['DOC-001'] }] }
+const ok = { executiveSummary: 'Two records were reviewed (DOC-001, DOC-002) for CL-2026-001.', keyObservations: [{ text: 'Finding F-01 rests on DOC-002.', refs: ['DOC-002'] }], nextSteps: [{ action: 'Ask for the re-entry note.', holder: 'Owner', priority: 'Low', refs: ['DOC-001'] }] }
 
 function answer(output) {
   const body = structuredClone(fixture.body)
@@ -70,6 +70,10 @@ for (const [name, text] of [
   ['another id prefix', 'REC-999 confirms the source.'],
   ['a lowercase id', 'see rec-12 for the reading.'],
   ['an unknown finding id', 'Finding F-09 is confirmed.'],
+  ['an underscore id', 'See DOC_999 for the cause.'],
+  ['a long other prefix', 'LONGRECORDCODE-999 confirms the source.'],
+  ['a spaced id', 'See DOC 999 for the cause.'],
+  ['an unseparated id', 'See DOC999 for the cause.'],
 ]) {
   test(`an unheld identifier in the AI prose gives the template draft: ${name}`, async () => {
     const out = await quiet(() => draftReport(request, config, answer({ ...ok, executiveSummary: text })))

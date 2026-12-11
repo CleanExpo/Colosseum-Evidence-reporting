@@ -1,6 +1,6 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { register, workspace, orgIdOf, credits, pendingPayment, signedEvent, sendWebhook, completedSession, uid, db, closeDb } from './helpers.mjs'
+import { register, workspace, orgIdOf, credits, pendingPayment, signedEvent, sendWebhook, completedSession, uid, db, closeDb, newJobRef } from './helpers.mjs'
 after(closeDb)
 
 const exportReport = (client, mode, jobRef = 'CL-2025-041') => client.call('/api/reports/export', { method: 'POST', json: { jobRef, mode } })
@@ -32,7 +32,7 @@ test('a paid export spends exactly one credit and writes a ledger line', async (
 
 test('an export for a job that does not exist is refused', async () => {
   const { client } = await register()
-  assert.equal((await exportReport(client, 'free', `NOPE-${uid()}`)).status, 404)
+  assert.equal((await exportReport(client, 'free', newJobRef())).status, 404)
 })
 
 test('signed out exports are refused', async () => {

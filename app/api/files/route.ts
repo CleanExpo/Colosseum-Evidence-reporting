@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/server/db'
+import { JobId, RecordId } from '@/lib/ids'
 import { audit } from '@/lib/server/audit'
 import { env } from '@/lib/server/env'
 import { assertSameOrigin, handle, HttpError, rateLimit, requireUser } from '@/lib/server/http'
@@ -10,8 +11,7 @@ import { contentMatches, safeFileName } from '@/lib/server/sniff'
 export const runtime = 'nodejs'
 
 const ALLOWED = /^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf|text\/(plain|csv)|application\/(vnd\.openxmlformats-officedocument\.(spreadsheetml\.sheet|wordprocessingml\.document)|vnd\.ms-excel|msword)|message\/rfc822|application\/vnd\.ms-outlook)$/
-const Ref = z.string().regex(/^[A-Za-z0-9._-]{1,40}$/)
-const Meta = z.object({ ref: Ref, jobRef: Ref, type: z.string().trim().min(1).max(80), date: z.string().trim().max(60) })
+const Meta = z.object({ ref: RecordId, jobRef: JobId, type: z.string().trim().min(1).max(80), date: z.string().trim().max(60) })
 
 export const POST = handle(async (request: Request) => {
   assertSameOrigin(request)

@@ -15,6 +15,10 @@ export function closedBase() {
 const stripeLib = new Stripe('sk_test_fictional_signing_only')
 
 export const uid = () => randomBytes(5).toString('hex')
+// Fresh ids in the one format (lib/ids.ts): a record id and a job id no seeded row uses.
+const digits = () => String(100000000 + (randomBytes(4).readUInt32BE(0) % 900000000))
+export const docRef = () => `DOC-${digits()}`
+export const newJobRef = () => `CL-9999-${digits()}`
 
 export class Client {
   constructor(base = BASE) { this.base = base; this.cookie = ''; this.ip = `10.${rand()}.${rand()}.${rand()}` }
@@ -50,7 +54,7 @@ export async function workspace(client) {
   return r.data
 }
 
-export function upload(client, { ref = `T-${uid()}`, jobRef = 'CL-2025-041', name = 'evidence.png', type = 'image/png', bytes = PNG, kind = 'Photographs' } = {}) {
+export function upload(client, { ref = docRef(), jobRef = 'CL-2025-041', name = 'evidence.png', type = 'image/png', bytes = PNG, kind = 'Photographs' } = {}) {
   const form = new FormData()
   form.set('file', new File([bytes], name, { type }))
   form.set('ref', ref); form.set('jobRef', jobRef); form.set('type', kind); form.set('date', '01 Dec 2026')

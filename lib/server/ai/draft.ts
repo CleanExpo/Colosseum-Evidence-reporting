@@ -2,6 +2,7 @@
 // Any AI failure returns the template draft with a plain-words flag. It never throws to the caller.
 import { sanitiseDraft, templateDraft, type DraftRequest, type ReportDraft } from '@/lib/report-draft'
 import { log } from '@/lib/server/log'
+import { idLikeTokens } from '@/lib/ids'
 import { createAnthropicProvider } from './anthropic'
 import { createOpenAiProvider } from './openai'
 import { AiFailure, DRAFT_INSTRUCTIONS, DraftOutputSchema, type DraftProvider, type DraftUsage } from './provider'
@@ -35,19 +36,14 @@ export function selectProvider(config: AiConfig, fetchImpl?: typeof fetch): Draf
 
 const stamp = () => new Date().toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' })
 
-// Any token shaped like an identifier: letters, a hyphen, then letters, digits, dots or hyphens, with at least one
-// digit (DOC-015, F-01, CL-2025-041, REC-9, DOC-999A, DOC-001.1). Plain hyphenated words ("re-entry") have no digit.
-const ID_SHAPE = /\b[A-Za-z]{1,12}-[A-Za-z0-9][A-Za-z0-9.-]*/g
-
-// Allow-list: returns every identifier-shaped token in the draft's prose that is not an id the request holds (the
+// Allow-list: returns every id-like token (lib/ids.ts idLikeTokens) in the draft's prose that is not an id the request holds (the
 // job, a record or a finding). The refs lists are already filtered by sanitiseDraft; this covers the prose, so an AI
 // draft can never point the reader at a record, finding or job that is not in the request, whatever shape the id has.
 // It fails closed: a token like "COVID-19" also sends the user to the template draft.
 export function unknownIdentifiers(draft: Pick<ReportDraft, 'executiveSummary' | 'keyObservations' | 'nextSteps'>, body: DraftRequest): string[] {
   const held = new Set([body.job.id, ...body.records.map(r => r.id), ...body.findings.map(f => f.id)].map(id => id.trim().toUpperCase()))
   const prose = [draft.executiveSummary, ...draft.keyObservations.map(o => o.text), ...draft.nextSteps.flatMap(s => [s.action, s.holder])].join('\n')
-  const named = (prose.match(ID_SHAPE) ?? []).map(t => t.replace(/[.-]+$/, '').toUpperCase()).filter(t => /\d/.test(t))
-  return Array.from(new Set(named.filter(id => !held.has(id))))
+  return idLikeTokens(prose).filter(id => !held.has(id))
 }
 
 export async function draftReport(body: DraftRequest, config: AiConfig, fetchImpl?: typeof fetch): Promise<DraftOutcome> {
