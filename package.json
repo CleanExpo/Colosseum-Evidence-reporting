@@ -17,6 +17,7 @@
     "check": "tsc --noEmit && next build",
     "test:unit": "node --import tsx --test \"tests/unit/*.test.mjs\"",
     "test:api": "node scripts/smoke-test.mjs",
+    "test:unit": "node --import tsx --test \"tests/unit/*.test.mjs\"",
     "test:integration": "node scripts/unite/test-integration.mjs",
     "test:harness": "node --test tests/harness/harness.test.mjs tests/harness/line-endings.test.mjs"
   },

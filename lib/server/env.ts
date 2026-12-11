@@ -1,6 +1,7 @@
 // Typed, validated server configuration. Read once, checked at startup (see instrumentation.ts).
 // No 'server-only' import here so the startup hook and scripts can load it too. Never import it from client code.
 import { z } from 'zod'
+import { parseFrom } from './mailtrap'
 
 // Treat `KEY=""` in .env the same as a missing key.
 const blank = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v)
@@ -34,9 +35,11 @@ const schema = z.object({
   AI_DRAFTS_PER_HOUR: num(60, 1, 10_000),
   DEMO_AI_DRAFTS_PER_HOUR: num(5, 0, 1_000),
 
-  // Email (optional: without a key, password reset links are printed in the server log in dev)
-  RESEND_API_KEY: opt(z.string().regex(/^re_/, 'must start with re_')),
-  EMAIL_FROM: z.preprocess(blank, z.string().default('Colosseum <onboarding@resend.dev>')),
+  // Email through Mailtrap (optional: without a token and sender, reset links are printed in the server log in dev)
+  MAILTRAP_API_TOKEN: opt(z.string().min(1)),
+  MAIL_FROM: opt(z.string().refine(v => parseFrom(v) !== null, 'must look like "Name <address@example.com>"')),
+  MAILTRAP_SANDBOX_ID: opt(z.string().regex(/^\d+$/, 'must be the numeric Mailtrap sandbox (testing inbox) id')),
+  MAILTRAP_API_BASE: opt(z.url()),
 
   // Uploads and logging
   UPLOAD_MAX_MB: num(10, 1, 50),
@@ -45,6 +48,7 @@ const schema = z.object({
   if (v.NODE_ENV !== 'production') return
   if (!v.APP_URL) ctx.addIssue({ code: 'custom', path: ['APP_URL'], message: 'is required in production' })
   else if (!v.APP_URL.startsWith('https://') && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(v.APP_URL)) ctx.addIssue({ code: 'custom', path: ['APP_URL'], message: 'must use https in production (http is fine for localhost only)' })
+  if (v.MAILTRAP_API_BASE && !v.MAILTRAP_API_BASE.startsWith('https://') && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(v.MAILTRAP_API_BASE.replace(/\/+$/, ''))) ctx.addIssue({ code: 'custom', path: ['MAILTRAP_API_BASE'], message: 'must use https in production (http is fine for localhost only), or the API token would travel unencrypted' })
   if (v.STRIPE_SECRET_KEY && !v.STRIPE_WEBHOOK_SECRET) ctx.addIssue({ code: 'custom', path: ['STRIPE_WEBHOOK_SECRET'], message: 'is required when STRIPE_SECRET_KEY is set, or payments never get credited' })
 })
 
@@ -74,7 +78,7 @@ export function features() {
     webhooks: Boolean(e.STRIPE_SECRET_KEY && e.STRIPE_WEBHOOK_SECRET),
     stripeMode: e.STRIPE_SECRET_KEY ? (e.STRIPE_SECRET_KEY.includes('_live_') ? 'live' as const : 'test' as const) : null,
     ai: Boolean(e.OPENAI_API_KEY),
-    email: Boolean(e.RESEND_API_KEY),
+    email: Boolean(e.MAILTRAP_API_TOKEN && e.MAIL_FROM),
   }
 }
 
@@ -88,7 +92,7 @@ export function envSummary() {
     database: e.DATABASE_URL.replace(/\/\/[^@]*@/, '//***@').replace(/\?.*$/, ''),
     payments: f.payments ? `stripe ${f.stripeMode}${f.webhooks ? '' : ' (no webhook secret)'}` : 'off',
     ai: f.ai ? `${e.OPENAI_MODEL}` : 'off (template drafts)',
-    email: f.email ? `resend (${e.EMAIL_FROM})` : 'off (reset links go to the server log)',
+    email: f.email ? `mailtrap ${e.MAILTRAP_SANDBOX_ID ? 'sandbox' : 'live'} (${e.MAIL_FROM})` : 'off (reset links go to the server log)',
     uploadMaxMb: e.UPLOAD_MAX_MB,
     logLevel: e.LOG_LEVEL,
   }
