@@ -17,19 +17,32 @@ export const CATALOGUE: Record<string, CatalogueItem> = Object.fromEntries([
   ...ADD_ONS.map(a => ({ id: a.id, name: a.name, credits: 0, priceCents: a.price * 100, recurring: a.cadence === 'per month', description: a.detail })),
 ].map(i => [i.id, i]))
 
+// No sale to anyone until two written hygienist sign-offs are logged and Phill gives release authority.
+// The one owner of that rule. Routes never read SALES_OPEN themselves.
+export const salesOpen = () => env().SALES_OPEN === 'true'
+export function assertSalesOpen() {
+  if (!salesOpen()) throw new HttpError(403, PRICING_STATUS, 'sales_closed')
+}
+
 let client: Stripe | null = null
-export function stripe() {
+function stripeClient() {
   const key = env().STRIPE_SECRET_KEY
   if (!key) throw new HttpError(503, 'Payments are not set up yet. Add STRIPE_SECRET_KEY on the server.', 'stripe_not_configured')
   client ??= new Stripe(key, { maxNetworkRetries: 2, timeout: 20_000, appInfo: { name: 'Colosseum' } })
   return client
 }
 
-// No sale to anyone until two written hygienist sign-offs are logged and Phill gives release authority.
-// The one owner of that rule: checkout, confirm and the webhook all ask here, never read SALES_OPEN themselves.
-export const salesOpen = () => env().SALES_OPEN === 'true'
-export function assertSalesOpen() {
-  if (!salesOpen()) throw new HttpError(403, PRICING_STATUS, 'sales_closed')
+// Every outbound Stripe call goes through here, so no route can reach Stripe while sales are closed.
+// (A per-route check missed the billing portal; the gate now sits on the only door to the client.)
+export function stripe() {
+  assertSalesOpen()
+  return stripeClient()
+}
+
+// Webhook signature checks run locally and make no call to Stripe. They keep working while sales are
+// closed, so refunds and expiries still settle and closed-sales completions can be told to retry.
+export function verifyStripeWebhook(raw: string, signature: string, secret: string) {
+  return stripeClient().webhooks.constructEvent(raw, signature, secret)
 }
 
 export const appUrl = (request: Request) => (env().APP_URL || new URL(request.url).origin).replace(/\/$/, '')

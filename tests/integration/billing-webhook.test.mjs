@@ -134,6 +134,19 @@ test('closed server: confirm returns 403 sales_closed and changes nothing', asyn
   assert.equal((await payment(session)).status, 'pending')
 })
 
+// Every outbound Stripe call goes through stripe(), which refuses while sales are closed (design fix after the
+// portal route was found reaching Stripe: the gate lives in the one client factory, not in each route).
+test('closed server: the billing portal makes no Stripe call for an existing customer (403 sales_closed)', async () => {
+  const client = closedClient()
+  const { email } = await register(client)
+  const org = await orgIdOf(email)
+  await db().query('UPDATE "Organisation" SET "stripeCustomerId" = $1 WHERE id = $2', [`cus_test_fictional_${uid()}`, org])
+  const r = await client.call('/api/billing/portal', { method: 'POST', json: {} })
+  assert.equal(r.status, 403, JSON.stringify(r.data))
+  assert.equal(r.data.code, 'sales_closed')
+  assert.equal(r.data.error, CLOSED_ERROR)
+})
+
 test('closed server: expiry and failure events still settle a pending payment', async () => {
   const a = await buyer()
   assert.equal((await sendWebhookClosed(signedEvent('checkout.session.expired', completedSession(a.session, { payment_status: 'unpaid' })))).status, 200)

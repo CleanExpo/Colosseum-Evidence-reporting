@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server'
 import type Stripe from 'stripe'
 import { db } from '@/lib/server/db'
-import { cancelSubscriptionAddon, fulfilCheckout, refundPayment, salesOpen, stripe } from '@/lib/server/billing'
+import { cancelSubscriptionAddon, fulfilCheckout, refundPayment, salesOpen, verifyStripeWebhook } from '@/lib/server/billing'
 import { PRICING_STATUS } from '@/lib/copy'
 import { env } from '@/lib/server/env'
 import { fail, handle } from '@/lib/server/http'
@@ -21,7 +21,7 @@ export const POST = handle(async (request: Request) => {
   const raw = await request.text()
   let event: Stripe.Event
   try {
-    event = stripe().webhooks.constructEvent(raw, signature, secret)
+    event = verifyStripeWebhook(raw, signature, secret)
   } catch (error) {
     log.warn('Stripe signature check failed', { message: (error as Error).message })
     return fail(400, 'Bad signature', 'bad_signature')
