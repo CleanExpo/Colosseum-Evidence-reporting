@@ -38,6 +38,10 @@ export const POST = handle(async (request: Request) => {
   if (!job) throw new HttpError(404, 'Job not found')
   const name = safeFileName(file.name)
   const size = file.size > 1024 * 1024 ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`
+  // A record that already holds a file is never overwritten: two sessions that picked the same new record id would
+  // otherwise replace one piece of evidence with another. The second upload gets a 409 and the first file stays.
+  const existing = await db.record.findUnique({ where: { organisationId_ref: { organisationId: user.organisationId, ref: meta.data.ref } }, select: { fileSize: true } })
+  if (existing?.fileSize != null) throw new HttpError(409, 'A file is already stored for this record. Add the new file as a new record.', 'record_has_file')
   const data = { jobRef: meta.data.jobRef, name, type: meta.data.type, date: meta.data.date, size, mime, fileSize: file.size, fileData: bytes }
   await db.record.upsert({
     where: { organisationId_ref: { organisationId: user.organisationId, ref: meta.data.ref } },

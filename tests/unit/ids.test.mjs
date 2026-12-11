@@ -1,7 +1,7 @@
 // UNI-3902: one id format for jobs, records and findings (lib/ids.ts), used by every writer.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { JobId, RecordId, FindingId, jobId, recordId, findingId, idNumber, idLikeTokens, nextJobId } from '../../lib/ids.ts'
+import { JobId, RecordId, FindingId, RecordRef, jobId, recordId, findingId, idNumber, idLikeTokens, nextJobId } from '../../lib/ids.ts'
 import { initialJobs, initialRecords, initialFindings } from '../../lib/demo-data.ts'
 import { DraftRequestSchema } from '../../lib/server/ai/request.ts'
 
@@ -41,6 +41,9 @@ test('the AI request schema refuses ids outside the format', () => {
   assert.equal(DraftRequestSchema.safeParse({ ...ok, job: { ...ok.job, id: 'JOB-1' } }).success, false)
   assert.equal(DraftRequestSchema.safeParse({ ...ok, records: [{ ...ok.records[0], id: 'DOC_999' }] }).success, false)
   assert.equal(DraftRequestSchema.safeParse({ ...ok, findings: [{ ...ok.findings[0], id: 'F_01' }] }).success, false)
+  assert.equal(DraftRequestSchema.safeParse({ ...ok, findings: [{ ...ok.findings[0], support: ['DOC_999'] }] }).success, false)
+  assert.equal(DraftRequestSchema.safeParse({ ...ok, findings: [{ ...ok.findings[0], conflict: ['LONGRECORDCODE-999'] }] }).success, false)
+  assert.equal(DraftRequestSchema.safeParse({ ...ok, findings: [{ ...ok.findings[0], support: ['DOC-001 · Lab report'] }] }).success, true, 'labelled reference accepted')
 })
 
 test('every id the app can hold is found as an id-like token in text', () => {
@@ -53,6 +56,24 @@ test('near-format codes are found as id-like tokens', () => {
   for (const [text, token] of [['See DOC_999.', 'DOC_999'], ['LONGRECORDCODE-999 confirms it.', 'LONGRECORDCODE-999'], ['See DOC 999 here.', 'DOC 999'], ['See DOC999 here.', 'DOC999'], ['see rec-12.', 'REC-12']]) {
     assert.ok(idLikeTokens(text).includes(token), `${text} -> ${JSON.stringify(idLikeTokens(text))}`)
   }
+})
+
+test('builders refuse a number their schema would refuse, instead of making a bad id', () => {
+  for (const n of [1e15, -1, 1.5, Number.NaN]) {
+    assert.throws(() => recordId(n), RangeError, String(n)); assert.throws(() => findingId(n), RangeError, String(n)); assert.throws(() => jobId(2026, n), RangeError, String(n))
+  }
+  assert.throws(() => jobId(99, 1), RangeError)
+  assert.ok(RecordId.safeParse(recordId(999_999_999_999_999)).success)
+  assert.ok(JobId.safeParse(nextJobId(['CL-2026-999999999'], 2026)).success, nextJobId(['CL-2026-999999999'], 2026))
+})
+
+test('record references: an id, optionally with a label', () => {
+  for (const ok of ['DOC-015', 'DOC-015 · Leak report, p. 1']) assert.ok(RecordRef.safeParse(ok).success, ok)
+  for (const bad of ['DOC_999', 'LONGRECORDCODE-999', 'DOC-999A · x', 'see DOC-015', '']) assert.equal(RecordRef.safeParse(bad).success, false, bad)
+})
+
+test('a long prefix is still an id-like token', () => {
+  assert.deepEqual(idLikeTokens('See ABCDEFGHIJKLMNOPQRSTU-999.'), ['ABCDEFGHIJKLMNOPQRSTU-999'])
 })
 
 test('plain words and standards names are not id-like tokens', () => {

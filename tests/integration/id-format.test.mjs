@@ -2,7 +2,7 @@
 // format in lib/ids.ts with a 422, and accepts a well-formed one (positive controls).
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { register, upload, closeDb, docRef, newJobRef } from './helpers.mjs'
+import { register, upload, closeDb, docRef, newJobRef, PNG } from './helpers.mjs'
 
 after(closeDb)
 
@@ -28,6 +28,11 @@ for (const [name, body] of [
   ['a record removal with a badly formed id', { records: { remove: ['REC-1'] } }],
   ['a job removal with a badly formed id', { jobs: { remove: ['JOB-1'] } }],
   ['a finding removal with a badly formed id', { findings: { remove: ['FINDING-1'] } }],
+  ['a finding citing a badly formed record', { findings: { upsert: [{ ...finding('F-92'), support: ['DOC_999'] }] } }],
+  ['a finding cut against by a badly formed record', { findings: { upsert: [{ ...finding('F-93'), conflict: ['LONGRECORDCODE-999 · note'] }] } }],
+  ['a selected job id in another format', { settings: { selectedJobId: 'JOB-1' } }],
+  ['a reviewed-sections key in another format', { settings: { reviewed: { 'JOB-1': ['Executive summary'] } } }],
+  ['a requested finding id in another format', { settings: { requested: ['F_01'] } }],
 ]) {
   test(`sync refuses ${name} with 422`, async () => {
     const { client } = await register()
@@ -37,6 +42,24 @@ for (const [name, body] of [
     assert.equal(r.data?.code, 'validation')
   })
 }
+
+test('positive control: well-formed references and settings are accepted', async () => {
+  const { client } = await register()
+  const r = await sync(client, { findings: { upsert: [{ ...finding('F-94'), support: ['DOC-015 · Leak report, p. 1'], conflict: ['DOC-016'] }] }, settings: { selectedJobId: 'CL-2025-041', reviewed: { 'CL-2025-041': ['Executive summary'] }, requested: ['F-01'] } })
+  assert.equal(r.status, 200)
+})
+
+test('a second file for a record that already holds one is refused, and the first file stays', async () => {
+  const { client } = await register()
+  const ref = docRef()
+  assert.equal((await upload(client, { ref, name: 'first.png' })).status, 201)
+  const second = await upload(client, { ref, name: 'second.txt', type: 'text/plain', bytes: Buffer.from('a different file'), kind: 'Inspection notes' })
+  assert.equal(second.status, 409)
+  assert.equal(second.data?.code, 'record_has_file')
+  const kept = await client.call(`/api/files/${ref}`)
+  assert.equal(kept.status, 200)
+  assert.ok(kept.buf.equals(PNG), 'the first file is still stored')
+})
 
 test('positive control: an upload with a well-formed record id is accepted', async () => {
   const { client } = await register()

@@ -3,10 +3,10 @@
 // Unknown keys are dropped, so nothing outside this list is sent to an AI provider.
 import { z } from 'zod'
 import type { DraftRequest } from '@/lib/report-draft'
-import { FindingId, JobId, RecordId } from '@/lib/ids'
+import { FindingId, JobId, RecordId, RecordRef } from '@/lib/ids'
 
 const text = (max: number) => z.string().max(max)
-const refs = z.array(text(200)).max(100)
+const refs = z.array(RecordRef).max(100)
 
 export const DraftRequestSchema = z.object({
   job: z.object({

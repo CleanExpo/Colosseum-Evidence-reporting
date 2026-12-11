@@ -74,6 +74,7 @@ for (const [name, text] of [
   ['a long other prefix', 'LONGRECORDCODE-999 confirms the source.'],
   ['a spaced id', 'See DOC 999 for the cause.'],
   ['an unseparated id', 'See DOC999 for the cause.'],
+  ['a very long prefix', 'ABCDEFGHIJKLMNOPQRSTU-999 confirms the source.'],
 ]) {
   test(`an unheld identifier in the AI prose gives the template draft: ${name}`, async () => {
     const out = await quiet(() => draftReport(request, config, answer({ ...ok, executiveSummary: text })))
