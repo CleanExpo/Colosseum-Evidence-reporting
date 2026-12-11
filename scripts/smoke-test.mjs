@@ -110,13 +110,18 @@ async function main() {
   // Billing
   r = await call('/api/billing')
   check('billing: balance and history load', r.status === 200 && typeof r.data?.billing?.credits === 'number')
-  r = await call('/api/billing/checkout', { method: 'POST', json: { itemId: 'nope' } })
-  check('checkout: unknown item 404', r.status === 404)
-  if (features.payments) {
+  r = await call('/api/billing/checkout', { method: 'POST', json: { itemId: 'pack-50' } })
+  const salesOpen = process.env.SALES_OPEN === 'true'
+  check('checkout: closed until release authority (403 sales_closed)', salesOpen || (r.status === 403 && r.data?.code === 'sales_closed'), `${r.status} ${r.data?.code}`)
+  if (salesOpen) {
+    r = await call('/api/billing/checkout', { method: 'POST', json: { itemId: 'nope' } })
+    check('checkout: unknown item 404', r.status === 404)
+  } else skip('checkout: unknown item 404', 'SALES_OPEN is not true')
+  if (salesOpen && features.payments) {
     r = await call('/api/billing/checkout', { method: 'POST', json: { itemId: 'pack-50' } })
     const url = r.data?.url ?? ''
     check('checkout: Stripe Checkout link created', r.status === 200 && url.startsWith('https://checkout.stripe.com/'), r.data?.error ?? url.slice(0, 60))
-  } else skip('checkout: Stripe Checkout link created', 'STRIPE_SECRET_KEY not set')
+  } else skip('checkout: Stripe Checkout link created', 'sales closed or STRIPE_SECRET_KEY not set')
 
   const whsec = process.env.STRIPE_WEBHOOK_SECRET
   r = await call('/api/billing/webhook', { method: 'POST', json: { id: 'evt_x' }, headers: { 'stripe-signature': 't=1,v1=bad' } })

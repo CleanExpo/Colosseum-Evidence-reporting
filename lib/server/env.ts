@@ -23,6 +23,8 @@ const schema = z.object({
   // Stripe (optional: without it checkout shows a friendly "not set up" message)
   STRIPE_SECRET_KEY: opt(z.string().regex(/^(sk|rk)_(test|live)_/, 'must start with sk_test_, sk_live_, rk_test_ or rk_live_')),
   STRIPE_WEBHOOK_SECRET: opt(z.string().regex(/^whsec_/, 'must start with whsec_')),
+  // Sales gate. Only Phill turns this on; anything other than 'true' keeps /api/billing/checkout closed.
+  SALES_OPEN: z.preprocess(blank, z.enum(['true', 'false']).default('false')),
 
   // OpenAI (optional: without it report drafts fall back to a template)
   OPENAI_API_KEY: opt(z.string().min(1)),

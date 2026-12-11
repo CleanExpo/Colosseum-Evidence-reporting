@@ -37,6 +37,7 @@ const testEnv = {
   // Fictional Stripe test-mode values: the webhook only checks signatures locally, so no Stripe call is made.
   STRIPE_SECRET_KEY: `sk_test_fictional_${randomBytes(12).toString('hex')}`,
   STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  SALES_OPEN: 'false', // checkout stays closed in tests; the closed-sales test asserts it
   OPENAI_API_KEY: '', RESEND_API_KEY: '',
   UPLOAD_MAX_MB: '1',
   LOG_LEVEL: 'warn',

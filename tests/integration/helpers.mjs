@@ -70,6 +70,9 @@ export async function pendingPayment(orgId, { itemId = 'pack-50', itemName = 'Pr
   await db().query('INSERT INTO "Payment" (id, "organisationId", "stripeSessionId", "itemId", "itemName", credits, "amountCents", currency, status) VALUES ($1,$2,$3,$4,$5,$6,$7,\'aud\',\'pending\')', [`pay_${uid()}`, orgId, sessionId, itemId, itemName, c, amountCents])
   return sessionId
 }
+export async function paymentCount(orgId) {
+  return (await db().query('SELECT count(*)::int AS n FROM "Payment" WHERE "organisationId" = $1', [orgId])).rows[0].n
+}
 export async function payment(sessionId) {
   return (await db().query('SELECT * FROM "Payment" WHERE "stripeSessionId" = $1', [sessionId])).rows[0]
 }
