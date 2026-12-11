@@ -4,7 +4,7 @@
 2. Fix PM-91: simultaneous exports collide on the report number. Use a database sequence or a unique retry.
 3. Fix PM-7: an export spends a credit before the document is produced. Replace with the A$660/A$440 entitlement owned by the engine (Unit 4).
 4. Rate limit keys on a spoofable `x-forwarded-for` and lives in memory. Move to a trusted client IP and shared storage.
-5. Claude provider interface plus Anthropic Messages adapter; remove the OpenAI default (`gpt-6.2-sol` is unverified). Fixtures until the Max API key exists.
+5. Claude provider interface plus Anthropic Messages adapter; remove the OpenAI default (`gpt-6.2-sol` is unverified). Fixtures until the Max API key exists. IN PROGRESS on uni-3887-door-claude-adapter (UNI-3887): built and unit-tested on fixtures, no live call made yet.
 6. (IN PROGRESS on uni-3892, with item 7) Prices and wording: retire the credit pack; fix every WRONG-CLAIM row in PROMISES.md; add a wording guard test.
 7. (IN PROGRESS on uni-3892) Marketing copy for messaging points M1 to M4 in DONE.md, with the bias wording held for Phill.
 8. Mailtrap replaces Resend, with fake-mailbox tests. (in progress on branch `uni-3890-door-mailtrap`, UNI-3890; live sending stays blocked until a Mailtrap token and verified sender exist)

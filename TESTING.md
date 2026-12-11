@@ -111,8 +111,8 @@ Go to http://localhost:3000 and tick these off.
 
 ## 4. AI report drafts
 
-Put your key in `.env` as `OPENAI_API_KEY` and restart. In Report builder press Draft with AI.
-Without a key, or if OpenAI fails or is slow, you still get a template draft and a note saying why.
+Put your key in `.env` as `ANTHROPIC_API_KEY` and restart. In Report builder press Draft with AI.
+Without a key, or if Claude fails, is out of credits or is slow, you still get a template draft and a note saying why.
 
 ## 5. Password reset emails
 

@@ -27,7 +27,11 @@ const schema = z.object({
   // Sales gate. Only Phill turns this on; anything other than 'true' keeps /api/billing/checkout closed.
   SALES_OPEN: z.preprocess(blank, z.enum(['true', 'false']).default('false')),
 
-  // OpenAI (optional: without it report drafts fall back to a template)
+  // AI report drafting (optional: without a key for the chosen provider, drafts fall back to a template).
+  // Claude on Anthropic API credits is the default. OpenAI is an explicit opt-in (AI_PROVIDER=openai).
+  AI_PROVIDER: z.preprocess(blank, z.enum(['anthropic', 'openai']).default('anthropic')),
+  ANTHROPIC_API_KEY: opt(z.string().min(1)),
+  ANTHROPIC_TIMEOUT_MS: num(60_000, 5_000, 180_000),
   OPENAI_API_KEY: opt(z.string().min(1)),
   OPENAI_MODEL: z.preprocess(blank, z.string().default('gpt-6.2-sol')),
   OPENAI_BASE_URL: z.preprocess(blank, z.url().default('https://api.openai.com/v1')),
@@ -77,7 +81,7 @@ export function features() {
     payments: Boolean(e.STRIPE_SECRET_KEY),
     webhooks: Boolean(e.STRIPE_SECRET_KEY && e.STRIPE_WEBHOOK_SECRET),
     stripeMode: e.STRIPE_SECRET_KEY ? (e.STRIPE_SECRET_KEY.includes('_live_') ? 'live' as const : 'test' as const) : null,
-    ai: Boolean(e.OPENAI_API_KEY),
+    ai: Boolean(e.AI_PROVIDER === 'openai' ? e.OPENAI_API_KEY : e.ANTHROPIC_API_KEY),
     email: Boolean(e.MAILTRAP_API_TOKEN && e.MAIL_FROM),
   }
 }
@@ -91,7 +95,7 @@ export function envSummary() {
     appUrl: e.APP_URL ?? '(from request)',
     database: e.DATABASE_URL.replace(/\/\/[^@]*@/, '//***@').replace(/\?.*$/, ''),
     payments: f.payments ? `stripe ${f.stripeMode}${f.webhooks ? '' : ' (no webhook secret)'}` : 'off',
-    ai: f.ai ? `${e.OPENAI_MODEL}` : 'off (template drafts)',
+    ai: f.ai ? (e.AI_PROVIDER === 'openai' ? `openai ${e.OPENAI_MODEL}` : 'anthropic claude-opus-5-5') : 'off (template drafts)',
     email: f.email ? `mailtrap ${e.MAILTRAP_SANDBOX_ID ? 'sandbox' : 'live'} (${e.MAIL_FROM})` : 'off (reset links go to the server log)',
     uploadMaxMb: e.UPLOAD_MAX_MB,
     logLevel: e.LOG_LEVEL,

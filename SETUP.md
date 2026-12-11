@@ -19,9 +19,11 @@ bad config stops the server; in dev it warns and the affected routes answer 503 
 | `APP_URL` | prod | request origin | Public URL. Must be https in production (localhost is fine) |
 | `STRIPE_SECRET_KEY` | for payments | | `sk_test_...` / `sk_live_...` or a restricted `rk_` key |
 | `STRIPE_WEBHOOK_SECRET` | prod, with Stripe | | `whsec_...` signing secret |
-| `OPENAI_API_KEY` | for AI drafts | | Without it drafts use the template |
-| `OPENAI_MODEL` | no | gpt-6.2-sol | Model for report drafts |
-| `OPENAI_BASE_URL` | no | https://api.openai.com/v1 | Proxy or compatible endpoint |
+| `ANTHROPIC_API_KEY` | for AI drafts | | Claude (claude-opus-5-5). Without it drafts use the template |
+| `AI_PROVIDER` | no | anthropic | `openai` is an explicit opt-in only |
+| `OPENAI_API_KEY` | only with AI_PROVIDER=openai | | OpenAI key |
+| `OPENAI_MODEL` | no | gpt-6.2-sol | OpenAI opt-in model for report drafts |
+| `OPENAI_BASE_URL` | no | https://api.openai.com/v1 | OpenAI opt-in proxy or compatible endpoint |
 | `OPENAI_TIMEOUT_MS` | no | 60000 | Falls back to the template after this |
 | `AI_DRAFTS_PER_HOUR` | no | 60 | Per workspace |
 | `DEMO_AI_DRAFTS_PER_HOUR` | no | 5 | Per IP on the public demo, 0 turns it off |
@@ -80,9 +82,9 @@ Production webhook events to enable: `checkout.session.completed`,
 `checkout.session.expired`, `customer.subscription.deleted`, `charge.refunded`,
 `invoice.payment_failed`. Turn on the customer portal in Stripe for the "Receipts & subscriptions" button.
 
-## 6. OpenAI (optional)
-`OPENAI_API_KEY` enables "Draft with AI" in the report builder. Without it, a plain template draft is used.
-If OpenAI is slow, down or the hourly limit is reached, the user still gets a template draft and a note.
+## 6. AI drafting (optional)
+`ANTHROPIC_API_KEY` (Claude, on Anthropic API credits) enables "Draft with AI" in the report builder. Without it, a plain template draft is used.
+If Claude is slow, down, out of credits or the hourly limit is reached, the user still gets a template draft and a note.
 
 ## 7. Run
 ```bash
