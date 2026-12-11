@@ -61,6 +61,29 @@ test('a second file for a record that already holds one is refused, and the firs
   assert.ok(kept.buf.equals(PNG), 'the first file is still stored')
 })
 
+// Same-moment uploads: exactly one wins, every other gets 409, and the stored file is the winner's.
+async function race(client, ref) {
+  const files = Array.from({ length: 6 }, (_, i) => Buffer.from(`fictional file number ${i}`))
+  const answers = await Promise.all(files.map((bytes, i) => upload(client, { ref, name: `f${i}.txt`, type: 'text/plain', bytes, kind: 'Inspection notes' })))
+  const won = answers.map((r, i) => [r.status, i]).filter(([st]) => st === 201)
+  assert.equal(won.length, 1, `exactly one upload wins, got statuses ${answers.map(r => r.status)}`)
+  assert.ok(answers.every(r => r.status === 201 || (r.status === 409 && r.data?.code === 'record_has_file')), `${answers.map(r => r.status)}`)
+  const kept = await client.call(`/api/files/${ref}`)
+  assert.ok(kept.buf.equals(files[won[0][1]]), 'the stored file is the one whose upload won')
+}
+
+test('uploads to the same new record at the same moment: one wins, the rest get 409', async () => {
+  const { client } = await register()
+  await race(client, docRef())
+})
+
+test('uploads at the same moment to a record saved without a file: one wins, the rest get 409', async () => {
+  const { client } = await register()
+  const ref = docRef()
+  assert.equal((await sync(client, { records: { upsert: [record(ref)] } })).status, 200)
+  await race(client, ref)
+})
+
 test('positive control: an upload with a well-formed record id is accepted', async () => {
   const { client } = await register()
   assert.equal((await upload(client, { ref: docRef() })).status, 201)

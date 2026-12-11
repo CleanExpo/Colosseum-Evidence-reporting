@@ -39,15 +39,21 @@ export const POST = handle(async (request: Request) => {
   const name = safeFileName(file.name)
   const size = file.size > 1024 * 1024 ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`
   // A record that already holds a file is never overwritten: two sessions that picked the same new record id would
-  // otherwise replace one piece of evidence with another. The second upload gets a 409 and the first file stays.
-  const existing = await db.record.findUnique({ where: { organisationId_ref: { organisationId: user.organisationId, ref: meta.data.ref } }, select: { fileSize: true } })
-  if (existing?.fileSize != null) throw new HttpError(409, 'A file is already stored for this record. Add the new file as a new record.', 'record_has_file')
+  // otherwise replace one piece of evidence with another. The write itself carries the condition, so two uploads at the
+  // same moment cannot both win: a record row without a file is filled only while fileSize is still null (one row
+  // updated, or none), and a new row is created only if none exists (a unique-key clash means another upload won).
   const data = { jobRef: meta.data.jobRef, name, type: meta.data.type, date: meta.data.date, size, mime, fileSize: file.size, fileData: bytes }
-  await db.record.upsert({
-    where: { organisationId_ref: { organisationId: user.organisationId, ref: meta.data.ref } },
-    create: { organisationId: user.organisationId, ref: meta.data.ref, status: 'Needs review', ...data },
-    update: data,
-  })
+  const taken = () => new HttpError(409, 'A file is already stored for this record. Add the new file as a new record.', 'record_has_file')
+  const where = { organisationId: user.organisationId, ref: meta.data.ref }
+  const filled = await db.record.updateMany({ where: { ...where, fileSize: null }, data })
+  if (filled.count === 0) {
+    try {
+      await db.record.create({ data: { ...where, status: 'Needs review', ...data } })
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') throw taken()
+      throw error
+    }
+  }
   await audit('file.uploaded', { request, organisationId: user.organisationId, userId: user.id, meta: { ref: meta.data.ref, jobRef: meta.data.jobRef, name, mime, bytes: file.size } })
   return NextResponse.json({ ok: true, fileUrl: `/api/files/${encodeURIComponent(meta.data.ref)}` }, { status: 201 })
 })
