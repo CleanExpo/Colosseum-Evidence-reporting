@@ -1,6 +1,6 @@
 'use client'
 
-// The issued report: A4 pages for screen preview and print / Save as PDF.
+// The evidence report (a neutral draft, never a final report): A4 pages for screen preview and print / Save as PDF.
 // Layout follows the shape of restoration and indoor-air reports used in Australia:
 // cover, document control, executive summary, scope and method, site details,
 // records, chronology, results, findings, gaps and next steps, limitations, sign-off, appendices.
@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import { ColosseumLogo } from '@/components/brand'
 import { samplingPhases, samplingSeries, type Finding, type Job, type Profile, type RecordItem } from '@/lib/demo-data'
 import { refId, type ReportDraft } from '@/lib/report-draft'
+import { NEUTRAL_REPORT_LINE } from '@/lib/copy'
 
 export type DocEvent = { record: RecordItem; date: string; time: string; title: string; text: string; tag: string; undated: boolean }
 
@@ -71,11 +72,11 @@ export function ReportDocument(p: Props) {
     ...(hasSampling ? [['6', 'Sampling results'] as [string, string]] : []),
   ]
   const n = (k: number) => String(hasSampling ? k : k > 6 ? k - 1 : k)
-  sections.push([n(7), 'Findings'], [n(8), 'Information gaps and next steps'], [n(9), 'Limitations'], [n(10), 'Professional commentary'], [n(11), 'Declaration'], ['A', 'Appendix A · Source register'])
+  sections.push([n(7), 'Findings'], [n(8), 'Information gaps and next steps'], [n(9), 'Limitations'], [n(10), 'Reviewer commentary'], [n(11), 'Declaration'], ['A', 'Appendix A · Source register'])
   if (photos.length) sections.push(['B', 'Appendix B · Photographs'])
 
   const head = <div className="rd-run-head"><span>{org} · Evidence review report</span><span>{reportNo} · Rev {revision}</span></div>
-  const foot = <div className="rd-run-foot"><span>{job.name} · {job.address}</span><span>{issued ? 'Confidential' : 'Draft for review · not issued'}</span></div>
+  const foot = <div className="rd-run-foot"><span>{job.name} · {job.address}</span><span>{issued ? 'Confidential' : 'Draft for review'}</span><span className="rd-neutral">{NEUTRAL_REPORT_LINE}</span></div>
   const Page = ({ children, className = '', brk = false }: { children: ReactNode; className?: string; brk?: boolean }) => <section className={`rd-page ${brk ? 'rd-break' : ''} ${className}`}>{head}<div className="rd-body">{children}</div>{foot}{mode === 'free' && <div className="rd-wm" aria-hidden>DRAFT · COLOSSEUM FREE</div>}</section>
   const H = ({ no, children }: { no: string; children: ReactNode }) => <h2 className="rd-h2"><span>{no}</span>{children}</h2>
 
@@ -85,7 +86,7 @@ export function ReportDocument(p: Props) {
     <section className="rd-page rd-cover">
       <div className="rd-cover-band">
         <div className="rd-cover-brand">{branded ? <><span className="rd-org-mark">{profile.organization[0]}</span><span>{profile.organization}</span></> : <><ColosseumLogo className="rd-logo" mono /><span>Colosseum</span></>}</div>
-        <span className={`rd-issue ${issued ? 'ok' : ''}`}>{issued ? 'Issued · Revision 0' : 'Draft · Revision A'}</span>
+        <span className={`rd-issue ${issued ? 'ok' : ''}`}>{issued ? 'Reviewed · Version 0' : 'Draft · Version A'}</span>
         <div className="rd-cover-title">
           <small>WATER DAMAGE · MOULD · INDOOR AIR</small>
           <h1>Evidence review report</h1>
@@ -97,7 +98,7 @@ export function ReportDocument(p: Props) {
       <div className="rd-cover-body">
         <dl className="rd-cover-facts">
           <div><dt>Report number</dt><dd>{reportNo}</dd></div>
-          <div><dt>Date of issue</dt><dd>{today()}</dd></div>
+          <div><dt>Date prepared</dt><dd>{today()}</dd></div>
           <div><dt>Prepared for</dt><dd>{job.client}</dd></div>
           <div><dt>Incident date</dt><dd>{job.incidentDate}</dd></div>
           <div><dt>Prepared by</dt><dd>{profile.name}<small>{profile.role}, {profile.organization}</small></dd></div>
@@ -109,7 +110,7 @@ export function ReportDocument(p: Props) {
           <div><b>{findings.length}</b><span>findings · {verified} verified</span></div>
           <div><b>{gaps.length}</b><span>open information gaps</span></div>
         </div>
-        <p className="rd-cover-note">This report organises the records listed in Appendix A. It does not make a clearance, safety or health determination. Interpretation and conclusions rest with the qualified reviewer named above.</p>
+        <p className="rd-cover-note"><strong>{NEUTRAL_REPORT_LINE}</strong> This report organises the records listed in Appendix A. It does not make a clearance, safety or health determination. Interpretation and conclusions rest with the qualified reviewer named above.</p>
       </div>
       <div className="rd-cover-foot"><span>Confidential · prepared for {job.client}</span><span>{org}</span></div>
       {mode === 'free' && <div className="rd-wm" aria-hidden>DRAFT · COLOSSEUM FREE</div>}
@@ -119,10 +120,10 @@ export function ReportDocument(p: Props) {
     <Page brk>
       <h2 className="rd-h2 plain">Document control</h2>
       <table className="rd-table">
-        <thead><tr><th>Revision</th><th>Date</th><th>Description</th><th>Prepared by</th><th>Reviewed</th></tr></thead>
+        <thead><tr><th>Version</th><th>Date</th><th>Description</th><th>Prepared by</th><th>Reviewed</th></tr></thead>
         <tbody>
           <tr><td>A</td><td>{today()}</td><td>Draft for professional review</td><td>{profile.name}</td><td>{allReviewed ? 'All sections' : 'In progress'}</td></tr>
-          {issued && <tr><td>0</td><td>{today()}</td><td>Issued to client</td><td>{profile.name}</td><td>All sections</td></tr>}
+          {issued && <tr><td>0</td><td>{today()}</td><td>Reviewed version recorded</td><td>{profile.name}</td><td>All sections</td></tr>}
         </tbody>
       </table>
       <table className="rd-table compact">
@@ -223,12 +224,12 @@ export function ReportDocument(p: Props) {
       <H no={n(9)}>Limitations</H>
       {paras(limitations).map((t, i) => <p key={i} className="rd-p">{t}</p>)}
 
-      <H no={n(10)}>Professional commentary</H>
+      <H no={n(10)}>Reviewer commentary</H>
       {notes.trim() ? paras(notes).map((t, i) => <p key={i} className="rd-p">{t}</p>) : <p className="rd-p rd-muted">No additional commentary has been added by the reviewer.</p>}
       <p className="rd-fine">Commentary is the reviewer’s own opinion and is kept apart from the source records.</p>
 
       <H no={n(11)}>Declaration</H>
-      <p className="rd-p">I have reviewed the records listed in Appendix A and each section of this report. The observations above are drawn from those records. Where a record is missing or unclear, that is stated.</p>
+      <p className="rd-p">The reviewer named below has read the records listed in Appendix A and each section of this draft. The observations above are drawn from those records. Where a record is missing or unclear, that is stated.</p>
       <div className="rd-sign">
         <div><span>Prepared by</span><b>{profile.name}</b><small>{profile.role}, {profile.organization}</small><i>Signature</i><i>Date</i></div>
         <div><span>Reviewed by</span><b>&nbsp;</b><small>&nbsp;</small><i>Signature</i><i>Date</i></div>

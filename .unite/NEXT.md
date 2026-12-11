@@ -5,8 +5,8 @@
 3. Fix PM-7: an export spends a credit before the document is produced. Replace with the A$660/A$440 entitlement owned by the engine (Unit 4).
 4. Rate limit keys on a spoofable `x-forwarded-for` and lives in memory. Move to a trusted client IP and shared storage.
 5. Claude provider interface plus Anthropic Messages adapter; remove the OpenAI default (`gpt-6.2-sol` is unverified). Fixtures until the Max API key exists.
-6. Prices and wording: retire the credit pack; fix every WRONG-CLAIM row in PROMISES.md; add a wording guard test.
-7. Marketing copy for messaging points M1 to M4 in DONE.md, with the bias wording held for Phill.
+6. (IN PROGRESS on uni-3892, with item 7) Prices and wording: retire the credit pack; fix every WRONG-CLAIM row in PROMISES.md; add a wording guard test.
+7. (IN PROGRESS on uni-3892) Marketing copy for messaging points M1 to M4 in DONE.md, with the bias wording held for Phill.
 8. Mailtrap replaces Resend, with fake-mailbox tests.
 9. Evidence files out of Postgres rows (`Record.fileData`) into private object storage.
 10. Door calls the engine (architect decision first).

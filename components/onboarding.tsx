@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ClipboardCheck, FileCheck, FileText, FolderOpen, Layers3, ShieldCheck, Sparkles, Upload, X } from 'lucide-react'
 import { ColosseumLogo } from '@/components/brand'
-import { PRO_PACK, formatMoney, type Profile } from '@/lib/demo-data'
+import { type Profile } from '@/lib/demo-data'
 
 export const AU_STATES = ['QLD', 'NSW', 'VIC', 'WA', 'SA', 'TAS', 'ACT', 'NT']
 export const WORK_TYPES = ['Water damage', 'Mould remediation', 'Indoor-air assessment', 'Fire & smoke', 'Insurance building claims', 'Strata & property management']
@@ -50,10 +50,10 @@ export function OnboardingFlow({ profile, workTypes, onFinish, onSkip }: Props) 
           {step === 2 && <>
             <span className="eyebrow">STEP 3 OF 4</span>
             <h2 id="onb-title">How your reports will look</h2>
-            <p className="onb-lead">Free drafts carry a Colosseum watermark. Report credits remove it: {formatMoney(PRO_PACK.price)} buys {PRO_PACK.credits} reports.</p>
+            <p className="onb-lead">Free drafts carry a Colosseum watermark. Pricing is not yet open for purchase.</p>
             <div className="onb-report">
               <div className="onb-sheet"><div className="onb-sheet-top"><span>{(draft.organization || 'Your business').toUpperCase()}</span><small>{draft.state} · EVIDENCE REPORT</small></div><div className="onb-sheet-rule" /><small className="onb-sheet-kicker">RIVERSIDE APARTMENTS · CL-2025-041</small><strong>Evidence review report</strong><p>Prepared by {draft.name || 'you'}{draft.role ? `, ${draft.role}` : ''}</p><div className="onb-lines"><i /><i /><i /><i /></div><div className="onb-watermark">Generated with Colosseum · Free report</div></div>
-              <ul className="onb-points"><li><CheckCircle2 size={15} />Every finding links back to its source record</li><li><CheckCircle2 size={15} />Gaps are listed with the question that would fill them</li><li><CheckCircle2 size={15} />Your professional commentary stays separate from the evidence</li><li><Sparkles size={15} />Want your own letterhead? Add the branding add-on in Billing.</li></ul>
+              <ul className="onb-points"><li><CheckCircle2 size={15} />Every finding links back to its source record</li><li><CheckCircle2 size={15} />Gaps are listed with the question that would fill them</li><li><CheckCircle2 size={15} />Your own commentary stays separate from the evidence</li><li><Sparkles size={15} />Want your own letterhead? Add the branding add-on in Billing.</li></ul>
             </div>
           </>}
           {step === 3 && <>
@@ -82,7 +82,7 @@ export function GettingStarted({ items, onGo, onHide }: { items: ChecklistItem[]
   const done = items.filter(i => i.done).length
   const next = items.find(i => !i.done)
   return <section className="panel getting-started" aria-label="Getting started">
-    <div className="gs-head"><div><span className="eyebrow">GETTING STARTED</span><h2>Your first report, step by step</h2><p>{done === items.length ? 'All done. You’ve taken a job from records to a finished report.' : `${done} of ${items.length} done${next ? `. Next: ${next.label.toLowerCase()}.` : ''}`}</p></div><div className="gs-ring" style={{ ['--p' as string]: `${done / items.length * 360}deg` }}><span>{Math.round(done / items.length * 100)}%</span></div><button className="icon-button" aria-label="Hide getting started" onClick={onHide}><X size={16} /></button></div>
+    <div className="gs-head"><div><span className="eyebrow">GETTING STARTED</span><h2>Your first report, step by step</h2><p>{done === items.length ? 'All done. You’ve taken a job from records to a draft evidence report.' : `${done} of ${items.length} done${next ? `. Next: ${next.label.toLowerCase()}.` : ''}`}</p></div><div className="gs-ring" style={{ ['--p' as string]: `${done / items.length * 360}deg` }}><span>{Math.round(done / items.length * 100)}%</span></div><button className="icon-button" aria-label="Hide getting started" onClick={onHide}><X size={16} /></button></div>
     <ol className="gs-list">{items.map(item => <li key={item.label} className={item.done ? 'done' : item === next ? 'next' : ''}><span className="gs-check">{item.done ? <Check size={12} /> : null}</span><div><strong>{item.label}</strong><small>{item.detail}</small></div>{!item.done && <button className="text-link" onClick={() => onGo(item.view)}>{item === next ? 'Start' : 'Open'} <ArrowRight size={13} /></button>}</li>)}</ol>
   </section>
 }

@@ -11,7 +11,7 @@ import { log } from '@/lib/server/log'
 export type CatalogueItem = { id: string; name: string; credits: number; priceCents: number; recurring: boolean; description: string }
 
 export const CATALOGUE: Record<string, CatalogueItem> = Object.fromEntries([
-  { id: PRO_PACK.id, name: PRO_PACK.name, credits: PRO_PACK.credits, priceCents: PRO_PACK.price * 100, recurring: false, description: `${PRO_PACK.credits} watermark-free professional report exports` },
+  { id: PRO_PACK.id, name: PRO_PACK.name, credits: PRO_PACK.credits, priceCents: PRO_PACK.price * 100, recurring: false, description: `${PRO_PACK.credits} watermark-free report exports` },
   ...TOP_UPS.map(t => ({ id: t.id, name: t.name, credits: t.credits, priceCents: t.price * 100, recurring: false, description: `${t.credits} report credits` })),
   ...ADD_ONS.map(a => ({ id: a.id, name: a.name, credits: 0, priceCents: a.price * 100, recurring: a.cadence === 'per month', description: a.detail })),
 ].map(i => [i.id, i]))

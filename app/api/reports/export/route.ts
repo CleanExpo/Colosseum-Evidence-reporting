@@ -1,4 +1,4 @@
-// Records an export. A professional export spends one credit, checked and taken in the same transaction.
+// Records an export. A clean (watermark-free) export spends one credit, checked and taken in the same transaction.
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/server/db'
@@ -20,8 +20,8 @@ export const POST = handle(async (request: Request) => {
   const ref = await db.$transaction(async tx => {
     if (mode === 'professional') {
       const taken = await tx.organisation.updateMany({ where: { id: organisationId, credits: { gte: 1 } }, data: { credits: { decrement: 1 } } })
-      if (taken.count === 0) throw new HttpError(402, 'No report credits left. Buy a pack to export without a watermark.', 'no_credits')
-      await tx.creditLedger.create({ data: { organisationId, kind: 'export', label: `Professional report · ${job.name}`, credits: -1 } })
+      if (taken.count === 0) throw new HttpError(402, 'No report credits left. Pricing is not yet open for purchase.', 'no_credits')
+      await tx.creditLedger.create({ data: { organisationId, kind: 'export', label: `Report export · ${job.name}`, credits: -1 } })
     }
     const count = await tx.reportExport.count({ where: { organisationId } })
     const ref = `RPT-${String(count + 1).padStart(3, '0')}`

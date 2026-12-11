@@ -232,7 +232,7 @@ npm run typecheck && npm run build
 stripe listen --forward-to localhost:3000/api/billing/webhook
 ```
 
-Copy the `whsec_...` it prints into `STRIPE_WEBHOOK_SECRET`, restart `npm run dev`, then buy a credit pack on the Billing page with card `4242 4242 4242 4242`. Use `4000 0000 0000 0002` to test a declined card.
+Copy the `whsec_...` it prints into `STRIPE_WEBHOOK_SECRET`, restart `npm run dev`. The Billing page shows "Not yet open" (UNI-3892), so drive fulfilment with `stripe trigger` or the integration tests.
 
 The full manual checklist (sign-up, password reset, uploads, exports, payments, refunds) is in [TESTING.md](TESTING.md). Deeper setup notes are in [SETUP.md](SETUP.md).
 

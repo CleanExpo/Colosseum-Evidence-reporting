@@ -1,4 +1,4 @@
-// Starts a Stripe Checkout Session for a credit pack, top-up or add-on.
+// Starts a Stripe Checkout Session for a catalogue item.
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/server/db'

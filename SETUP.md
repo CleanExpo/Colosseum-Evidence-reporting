@@ -62,7 +62,7 @@ so "Sign out everywhere", password changes and deleted accounts end old sessions
    stripe listen --forward-to localhost:3000/api/billing/webhook
    ```
    Copy the `whsec_...` it prints into `STRIPE_WEBHOOK_SECRET`.
-3. Buy the A$99 pack in Billing & usage with card `4242 4242 4242 4242`.
+3. The Buy button is disabled ("Not yet open", UNI-3892). Test fulfilment with `stripe trigger` or the integration tests, not the UI.
 
 Prices come from `lib/demo-data.ts` and are created inline on each Checkout Session, so no
 products need to be set up in the Stripe dashboard. Credits are added once per payment, by the
