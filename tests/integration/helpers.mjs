@@ -6,14 +6,20 @@ import { randomBytes } from 'node:crypto'
 
 export const BASE = process.env.TEST_BASE_URL
 if (!BASE) throw new Error('Run through npm run test:integration (TEST_BASE_URL is not set)')
+// The same build and database, started with SALES_OPEN=false. Used only by the closed-sales tests.
+export const BASE_CLOSED = process.env.TEST_BASE_URL_CLOSED
+export function closedBase() {
+  if (!BASE_CLOSED) throw new Error('TEST_BASE_URL_CLOSED is not set; run through npm run test:integration')
+  return BASE_CLOSED
+}
 const stripeLib = new Stripe('sk_test_fictional_signing_only')
 
 export const uid = () => randomBytes(5).toString('hex')
 
 export class Client {
-  constructor() { this.cookie = ''; this.ip = `10.${rand()}.${rand()}.${rand()}` }
-  async call(path, { method = 'GET', json, form, headers = {}, origin = BASE } = {}) {
-    const res = await fetch(BASE + path, {
+  constructor(base = BASE) { this.base = base; this.cookie = ''; this.ip = `10.${rand()}.${rand()}.${rand()}` }
+  async call(path, { method = 'GET', json, form, headers = {}, origin = this.base } = {}) {
+    const res = await fetch(this.base + path, {
       method, redirect: 'manual',
       headers: { ...(origin ? { origin } : {}), 'x-forwarded-for': this.ip, ...(json ? { 'content-type': 'application/json' } : {}), ...(this.cookie ? { cookie: this.cookie } : {}), ...headers },
       body: json ? JSON.stringify(json) : form,
@@ -28,6 +34,8 @@ export class Client {
 const rand = () => 1 + Math.floor(Math.random() * 250)
 
 export const PASSWORD = 'harbour lantern quietly 42'
+
+export const closedClient = () => new Client(closedBase())
 
 export async function register(client = new Client(), extra = {}) {
   const email = `it-${uid()}@example.test`
@@ -83,8 +91,9 @@ export function signedEvent(type, object, id = `evt_test_${uid()}`) {
   const header = stripeLib.webhooks.generateTestHeaderString({ payload, secret: process.env.TEST_WEBHOOK_SECRET })
   return { id, payload, header }
 }
-export function sendWebhook({ payload, header }) {
-  return fetch(`${BASE}/api/billing/webhook`, { method: 'POST', headers: { 'stripe-signature': header, 'content-type': 'application/json' }, body: payload })
+export function sendWebhook({ payload, header }, base = BASE) {
+  return fetch(`${base}/api/billing/webhook`, { method: 'POST', headers: { 'stripe-signature': header, 'content-type': 'application/json' }, body: payload })
     .then(async r => ({ status: r.status, data: await r.json().catch(() => null) }))
 }
+export const sendWebhookClosed = ev => sendWebhook(ev, closedBase())
 export const completedSession = (sessionId, extra = {}) => ({ id: sessionId, object: 'checkout.session', payment_status: 'paid', amount_total: 9900, currency: 'aud', payment_intent: `pi_test_fictional_${uid()}`, subscription: null, ...extra })

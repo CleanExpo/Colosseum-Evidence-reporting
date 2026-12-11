@@ -1,6 +1,6 @@
 // Wording guard (UNI-3892). Colosseum reports are neutral evidence reports. This scans displayed
 // copy in app/, components/ and lib/ and fails on phrases that overclaim. A match is allowed only
-// when the same sentence negates it (not / never / no / n't), e.g. "It is not a final report".
+// when the same segment negates it (not / never / no / n't), e.g. "It is not a final report".
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -29,6 +29,14 @@ export const BANNED = [
   /guarantee/i,
   /removes bias|eliminates bias|bias-free|taking away the bias/i,
 ]
+// Exact segments that name a banned word only to disclaim it, where the disclaiming sits in a different
+// element or string (a customer's question, a "what it won't do" heading and its explanation).
+// Exact text only; the last test below fails if an entry stops matching real copy.
+export const ALLOWED_SEGMENTS = [
+  ['components/marketing-site.tsx', 'Is it IICRC S500 or S520 compliant?'],
+  ['components/marketing-site.tsx', 'Clearance stays with the qualified assessor.'],
+  ['components/marketing-site.tsx', 'Claim compliance'],
+]
 const NEGATION = /\b(not|never|no|without)\b|n[’']t\b/i
 
 function walk(dir, out = []) {
@@ -41,11 +49,15 @@ function walk(dir, out = []) {
   return out
 }
 
-// Sentence = text between . ! ? or a line end, so one negation cannot cover another line.
+// A segment is the text between sentence ends, line ends, JSX/HTML tags, braces and string quotes, so a
+// negation excuses only a banned phrase in its own segment, never one in a neighbouring element or string.
+// An apostrophe between letters (isn't) is a contraction, not a quote.
+const SEGMENT_BREAK = /<[^<>]*>|[{}"`]|(?<![A-Za-z])'|'(?![A-Za-z])|(?<=[.!?])\s+/
 export function findHits(text, file = '') {
   const hits = []
   text.split(/\r?\n/).forEach((line, i) => {
-    for (const piece of line.split(/(?<=[.!?])\s+/)) {
+    for (const piece of line.split(SEGMENT_BREAK)) {
+      if (!piece || ALLOWED_SEGMENTS.some(([f, t]) => f === file && piece.trim() === t)) continue
       for (const re of BANNED) {
         if (re.test(piece) && !NEGATION.test(piece)) hits.push(`${file}:${i + 1}: [${re.source}] ${piece.trim().slice(0, 110)}`)
       }
@@ -68,6 +80,16 @@ test('guard catches a planted phrase and allows a negated one', () => {
   assert.equal(findHits('We guarantee results').length, 1)
 })
 
+test('a negation in one element or string does not excuse a banned phrase in another on the same line', () => {
+  assert.equal(findHits('<p>No fee</p><p>Your final report is ready</p>').length, 1)
+  assert.equal(findHits("const a = ['No fee', 'Your final report is ready']").length, 1)
+  assert.equal(findHits('<li>Not a certificate</li><li>We guarantee results</li>').length, 1)
+  // A negation inside the same element still excuses the phrase it governs.
+  assert.equal(findHits('<p>This is not a final report.</p><p>It is never a clearance.</p>').length, 0)
+  assert.equal(findHits("const a = \"It isn't a final report\"").length, 0)
+  assert.equal(findHits('<p>It isn\u2019t a final report</p>').length, 0)
+})
+
 test('report screens and exports carry the neutral-evidence line', () => {
   const LINE = 'This is a neutral evidence report. It is not a final report, and it is not a health, clearance or compliance finding.'
   const lib = readFileSync(join(ROOT, 'lib/copy.ts'), 'utf8')
@@ -82,4 +104,10 @@ test('pricing copy shows only the ruled prices and no purchase path', () => {
   assert.ok(copy.includes('A$660 per report, or A$440 for RestoreAssist customers. Includes the first finalised report and five revisions.'))
   assert.ok(copy.includes('Pricing is not yet open for purchase.'))
   assert.ok(copy.includes('GST status to be confirmed.'))
+})
+
+test('every allowed segment still exists in the copy it excuses', () => {
+  for (const [f, t] of ALLOWED_SEGMENTS) {
+    assert.ok(readFileSync(join(ROOT, f), 'utf8').includes(t), `stale allowed segment: ${f}: ${t}`)
+  }
 })

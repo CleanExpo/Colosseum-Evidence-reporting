@@ -53,7 +53,7 @@ export function OnboardingFlow({ profile, workTypes, onFinish, onSkip }: Props) 
             <p className="onb-lead">Free drafts carry a Colosseum watermark. Pricing is not yet open for purchase.</p>
             <div className="onb-report">
               <div className="onb-sheet"><div className="onb-sheet-top"><span>{(draft.organization || 'Your business').toUpperCase()}</span><small>{draft.state} · EVIDENCE REPORT</small></div><div className="onb-sheet-rule" /><small className="onb-sheet-kicker">RIVERSIDE APARTMENTS · CL-2025-041</small><strong>Evidence review report</strong><p>Prepared by {draft.name || 'you'}{draft.role ? `, ${draft.role}` : ''}</p><div className="onb-lines"><i /><i /><i /><i /></div><div className="onb-watermark">Generated with Colosseum · Free report</div></div>
-              <ul className="onb-points"><li><CheckCircle2 size={15} />Every finding links back to its source record</li><li><CheckCircle2 size={15} />Gaps are listed with the question that would fill them</li><li><CheckCircle2 size={15} />Your own commentary stays separate from the evidence</li><li><Sparkles size={15} />Want your own letterhead? Add the branding add-on in Billing.</li></ul>
+              <ul className="onb-points"><li><CheckCircle2 size={15} />Every finding links back to its source record</li><li><CheckCircle2 size={15} />Gaps are listed with the question that would fill them</li><li><CheckCircle2 size={15} />Your own commentary stays separate from the evidence</li><li><Sparkles size={15} />Custom letterhead branding is not yet available.</li></ul>
             </div>
           </>}
           {step === 3 && <>

@@ -3,9 +3,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/server/db'
 import { audit } from '@/lib/server/audit'
-import { appUrl, CATALOGUE, stripe } from '@/lib/server/billing'
-import { PRICING_STATUS } from '@/lib/copy'
-import { env } from '@/lib/server/env'
+import { appUrl, assertSalesOpen, CATALOGUE, stripe } from '@/lib/server/billing'
 import { assertSameOrigin, handle, HttpError, rateLimit, readJson, requireUser } from '@/lib/server/http'
 
 export const runtime = 'nodejs'
@@ -14,7 +12,7 @@ export const POST = handle(async (request: Request) => {
   assertSameOrigin(request)
   const user = await requireUser()
   // No sale to anyone until Phill gives release authority. Checked before any Stripe or database write.
-  if (env().SALES_OPEN !== 'true') throw new HttpError(403, PRICING_STATUS, 'sales_closed')
+  assertSalesOpen()
   rateLimit(`checkout:${user.organisationId}`, 20, 60 * 60 * 1000)
   const { itemId } = await readJson(request, z.object({ itemId: z.string().max(40) }))
   const item = CATALOGUE[itemId]

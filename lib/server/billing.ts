@@ -5,6 +5,7 @@ import { ADD_ONS, PRO_PACK, TOP_UPS } from '@/lib/demo-data'
 import { audit } from '@/lib/server/audit'
 import { env } from '@/lib/server/env'
 import { HttpError } from '@/lib/server/http'
+import { PRICING_STATUS } from '@/lib/copy'
 import { log } from '@/lib/server/log'
 
 // Prices live here on the server. The browser only ever sends an item id.
@@ -22,6 +23,13 @@ export function stripe() {
   if (!key) throw new HttpError(503, 'Payments are not set up yet. Add STRIPE_SECRET_KEY on the server.', 'stripe_not_configured')
   client ??= new Stripe(key, { maxNetworkRetries: 2, timeout: 20_000, appInfo: { name: 'Colosseum' } })
   return client
+}
+
+// No sale to anyone until two written hygienist sign-offs are logged and Phill gives release authority.
+// The one owner of that rule: checkout, confirm and the webhook all ask here, never read SALES_OPEN themselves.
+export const salesOpen = () => env().SALES_OPEN === 'true'
+export function assertSalesOpen() {
+  if (!salesOpen()) throw new HttpError(403, PRICING_STATUS, 'sales_closed')
 }
 
 export const appUrl = (request: Request) => (env().APP_URL || new URL(request.url).origin).replace(/\/$/, '')
