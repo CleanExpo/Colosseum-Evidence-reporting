@@ -25,8 +25,10 @@ bad config stops the server; in dev it warns and the affected routes answer 503 
 | `OPENAI_TIMEOUT_MS` | no | 60000 | Falls back to the template after this |
 | `AI_DRAFTS_PER_HOUR` | no | 60 | Per workspace |
 | `DEMO_AI_DRAFTS_PER_HOUR` | no | 5 | Per IP on the public demo, 0 turns it off |
-| `RESEND_API_KEY` | for reset emails | | Without it, reset links are printed in the dev terminal |
-| `EMAIL_FROM` | no | Colosseum <onboarding@resend.dev> | Sender for emails. Use a verified domain in production |
+| `MAILTRAP_API_TOKEN` | for reset emails | | Without it, reset links are printed in the dev terminal |
+| `MAIL_FROM` | for reset emails | | Sender, e.g. Colosseum <no-reply@yourdomain.com.au>. Must be on a domain verified in Mailtrap |
+| `MAILTRAP_SANDBOX_ID` | no | | Mailtrap sandbox (testing inbox) id. Set it to test without emailing real people |
+| `MAILTRAP_API_BASE` | no | | Override the API host (EU region, or a fake server in tests) |
 | `UPLOAD_MAX_MB` | no | 10 | Largest evidence file (1 to 50) |
 | `LOG_LEVEL` | no | info | debug, info, warn or error |
 

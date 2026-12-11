@@ -33,7 +33,7 @@ no validated-science or hygienist claim until UNI-3776 sign-offs exist.
 | PM-23 | Check-in after your first five reports | marketing-site.tsx:379 | MISSING | No code or process. | code reading only (provisional) |
 | PM-24 | Free to start, no card until you buy | marketing-site.tsx:521 | WORKS | register route has no billing. | runtime: tests/integration/auth.test.mjs passed |
 | PM-25 | Account sign-up, sign-in, sign-out everywhere | README; marketing-site.tsx:498 | WORKS | register/login/logout routes; tokenVersion bump logout/route.ts:16. | runtime: tests/integration/auth.test.mjs passed |
-| PM-26 | Password reset by email (Resend), single-use, 1h | README; TESTING.md:73-75 | WORKS | forgot-password/route.ts, reset-password/route.ts:43. Needs RESEND_API_KEY and verified EMAIL_FROM domain. | code reading only (provisional) |
+| PM-26 | Password reset by email (Mailtrap), single-use, 1h | README; TESTING.md:73-75 | WORKS | forgot-password/route.ts, reset-password/route.ts:43. Needs MAILTRAP_API_TOKEN and a MAIL_FROM on a Mailtrap-verified domain; live delivery UNPROVEN (no token yet), request and reset flow proven against a fake Mailtrap. | runtime: tests/integration/auth.test.mjs passed (fake Mailtrap; no live send) |
 | PM-27 | Account deletion | README | WORKS | account/route.ts:51-70. | code reading only (provisional) |
 | PM-28 | Sample job added to every new workspace | marketing-site.tsx:506; README | WORKS | register/route.ts:33 seedSample. | runtime: tests/integration/tenant-isolation.test.mjs passed |
 | PM-29 | Evidence upload; PDFs and photos; renamed .txt posing as .pdf rejected | README; TESTING.md:86 | WORKS | files/route.ts:35, sniff.ts:23-30. | runtime: tests/integration/uploads.test.mjs passed |

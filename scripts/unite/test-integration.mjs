@@ -31,6 +31,12 @@ try {
 } catch (e) { console.error(`test:integration refused: ${e.message}`); process.exit(2) }
 const WEBHOOK_SECRET = `whsec_test_${randomBytes(18).toString('hex')}`
 
+// Fake Mailtrap (scripts/unite/fake-mailtrap.mjs, its own process): the app is pointed at it with MAILTRAP_API_BASE,
+// so no real mail is ever sent. Started in step 2 below, once the app has been built.
+const MAILTRAP_TOKEN = `fictional_${randomBytes(18).toString('hex')}`
+const mailPort = 4000 + Math.floor(Math.random() * 900)
+let mailServer = null
+
 const testEnv = {
   ...process.env,
   NODE_ENV: 'production',
@@ -41,7 +47,8 @@ const testEnv = {
   STRIPE_SECRET_KEY: `sk_test_fictional_${randomBytes(12).toString('hex')}`,
   STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   SALES_OPEN: 'true', // the main server tests the world after release; the closed server below tests the shipped default
-  OPENAI_API_KEY: '', RESEND_API_KEY: '',
+  OPENAI_API_KEY: '',
+  MAILTRAP_API_TOKEN: MAILTRAP_TOKEN, MAIL_FROM: 'Colosseum Test <no-reply@example.test>', MAILTRAP_API_BASE: `http://127.0.0.1:${mailPort}`,
   UPLOAD_MAX_MB: '1',
   LOG_LEVEL: 'warn',
   NEXT_TELEMETRY_DISABLED: '1',
@@ -53,7 +60,7 @@ function stopServer(s) {
   if (s && !s.killed) { try { isWin ? spawnSync('taskkill', ['/pid', String(s.pid), '/T', '/F']) : process.kill(-s.pid) } catch { /* already gone */ } }
 }
 function cleanup() {
-  stopServer(server); stopServer(closedServer)
+  stopServer(server); stopServer(closedServer); stopServer(mailServer)
   if (!useServiceDb) spawnSync('docker', ['rm', '-f', container], { stdio: 'ignore' })
 }
 process.on('exit', cleanup)
@@ -79,6 +86,8 @@ if (!useServiceDb) {
 run(npx, ['prisma', 'migrate', 'deploy'], 'prisma migrate deploy')
 
 // 2. App
+mailServer = spawn(process.execPath, ['scripts/unite/fake-mailtrap.mjs', String(mailPort)], { stdio: ['ignore', 'inherit', 'inherit'], detached: !isWin })
+await waitFor(async () => (await fetch(`http://127.0.0.1:${mailPort}/__sent`)).ok, 'fake mailtrap')
 if (process.env.SKIP_BUILD !== '1') run('npm', ['run', 'build'], 'build')
 server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: testEnv, stdio: ['ignore', 'inherit', 'inherit'], detached: !isWin })
 closedServer = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(closedPort)], { env: { ...testEnv, APP_URL: BASE_CLOSED, SALES_OPEN: 'false' }, stdio: ['ignore', 'inherit', 'inherit'], detached: !isWin })
@@ -93,7 +102,7 @@ let failedFiles = 0
 for (const f of files) {
   const area = f.replace('.test.mjs', '')
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=tap', `tests/integration/${f}`], {
-    env: { ...testEnv, TEST_BASE_URL: BASE, TEST_BASE_URL_CLOSED: BASE_CLOSED, TEST_DATABASE_URL: DATABASE_URL, TEST_WEBHOOK_SECRET: WEBHOOK_SECRET }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+    env: { ...testEnv, TEST_BASE_URL: BASE, TEST_BASE_URL_CLOSED: BASE_CLOSED, TEST_DATABASE_URL: DATABASE_URL, TEST_WEBHOOK_SECRET: WEBHOOK_SECRET, TEST_MAIL_URL: `http://127.0.0.1:${mailPort}`, TEST_MAILTRAP_TOKEN: MAILTRAP_TOKEN }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
   })
   process.stdout.write(r.stdout); process.stderr.write(r.stderr)
   const num = k => Number(new RegExp(`^# ${k} (\\d+)`, 'm').exec(r.stdout)?.[1] ?? 0)

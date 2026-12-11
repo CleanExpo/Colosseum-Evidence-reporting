@@ -54,7 +54,7 @@ It organises evidence. It does not make clearance or health determinations, and 
 - Print-ready layout through the browser
 
 **Accounts and billing**
-- Email and password sign-up, sign-in, sign out everywhere, password change, password reset by email (Resend) and account deletion
+- Email and password sign-up, sign-in, sign out everywhere, password change, password reset by email (Mailtrap) and account deletion
 - Stripe Checkout for credit packs, with webhook and return-page fulfilment that never double-credits a payment
 - Full refunds handled automatically: unspent credits from that payment are taken back and monthly add-ons are switched off
 - Stripe customer portal for receipts and subscriptions
@@ -82,7 +82,7 @@ It organises evidence. It does not make clearance or health determinations, and 
 | Auth | Signed JWT sessions with `jose`, bcrypt password hashing, Zod validation |
 | Payments | Stripe Checkout, webhooks and customer portal |
 | AI | OpenAI Responses API (any compatible endpoint via `OPENAI_BASE_URL`) |
-| Email | Resend |
+| Email | Mailtrap (Email Sending API) |
 | Analytics | Vercel Analytics (production only) |
 
 ## How it fits together
@@ -163,8 +163,10 @@ Only two values are required to run locally. Everything else is optional and the
 | `OPENAI_TIMEOUT_MS` | no | `60000` | Falls back to the template after this |
 | `AI_DRAFTS_PER_HOUR` | no | `60` | Per workspace |
 | `DEMO_AI_DRAFTS_PER_HOUR` | no | `5` | Per IP on the public demo, `0` turns it off |
-| `RESEND_API_KEY` | for reset emails | | Without it, reset links print in the dev terminal |
-| `EMAIL_FROM` | no | `Colosseum <onboarding@resend.dev>` | Use a verified domain in production |
+| `MAILTRAP_API_TOKEN` | for reset emails | | Without it (or without `MAIL_FROM`), reset links print in the dev terminal and production logs a warning |
+| `MAIL_FROM` | for reset emails | | Sender on a domain verified in Mailtrap, e.g. `Colosseum <no-reply@yourdomain.com.au>` |
+| `MAILTRAP_SANDBOX_ID` | no | | Numeric Mailtrap sandbox (testing inbox) id: mail goes to that inbox, not to people |
+| `MAILTRAP_API_BASE` | no | | Override the API host (EU region, or a fake server in tests). https only in production |
 | `UPLOAD_MAX_MB` | no | `10` | Largest evidence file (1 to 50) |
 | `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error` |
 
@@ -278,7 +280,7 @@ The app is a standard Next.js server and runs well on Vercel. Any Node host work
 5. In Stripe, add a webhook to `https://your-domain/api/billing/webhook` with these events:
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `customer.subscription.deleted`, `charge.refunded`, `invoice.payment_failed`.
    Turn on the customer portal for the "Receipts & subscriptions" button.
-6. Verify your sending domain in Resend and set `EMAIL_FROM`.
+6. Verify your sending domain in Mailtrap and set `MAILTRAP_API_TOKEN` and `MAIL_FROM`.
 7. Point an uptime monitor at `/api/health`.
 
 Behind a proxy, make sure it sets `x-forwarded-for` and forwards https so cookies stay Secure.

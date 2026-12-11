@@ -71,7 +71,7 @@ Go to http://localhost:3000 and tick these off.
 - [ ] Change it properly → "Password changed"
 - [ ] Recent activity lists your sign-ins, uploads and exports, newest first
 - [ ] Sign out → Forgot password? → enter your email → "Check your email"
-- [ ] Without `RESEND_API_KEY`, the reset link is printed in the `npm run dev` terminal. Open it, set a new password → signed in on `/dashboard`
+- [ ] Without `MAILTRAP_API_TOKEN`, the reset link is printed in the `npm run dev` terminal. Open it, set a new password → signed in on `/dashboard`
 - [ ] Open the same link again → "This link doesn't work any more"
 - [ ] Close account (type DELETE) on a test account → back on the home page, and you can't sign in with it any more
 
@@ -116,9 +116,10 @@ Without a key, or if OpenAI fails or is slow, you still get a template draft and
 
 ## 5. Password reset emails
 
-1. Sign up at https://resend.com, create an API key and put it in `.env` as `RESEND_API_KEY`.
-2. Leave `EMAIL_FROM` as is for testing. Resend's test sender only delivers to the email you signed up to Resend with.
-3. For real users, add and verify your domain in Resend, then set `EMAIL_FROM="Colosseum <no-reply@yourdomain.com.au>"`.
+1. Sign up at https://mailtrap.io and create an API token. Put it in `.env` as `MAILTRAP_API_TOKEN`.
+2. To test without emailing anyone, create a sandbox (testing inbox) and set `MAILTRAP_SANDBOX_ID` to its number. Mail then lands in that inbox.
+3. For real users, add and verify your domain in Mailtrap, then set `MAIL_FROM="Colosseum <no-reply@yourdomain.com.au>"` and leave `MAILTRAP_SANDBOX_ID` empty.
+4. `npm run test:unit` and `npm run test:integration` use a fake mail server; they never send real email.
 
 ## Handy URLs and tools
 

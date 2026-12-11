@@ -1,0 +1,65 @@
+// Design guards for the Mailtrap client (UNI-3890 discovery round).
+// 1. Every email carries the neutral evidence report wording, added by the sender itself, so no template, encoding
+//    trick or person's name can produce an email without it (and no name can block a reset email).
+// 2. The API token is removed from an error body before the body is shortened, so no fragment of it reaches a log.
+// 3. package.json declares each script once.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { sendMail, NEUTRAL_REPORT_NOTE } from '../../lib/server/mailtrap.ts'
+import { resetPasswordEmail } from '../../lib/server/email-templates.ts'
+
+const TOKEN = 'fictional_abcdefghijklmnopqrstuvwxyz0123456789' // gitleaks:allow (fictional test value, never a real token)
+
+function harness(response) {
+  const calls = [], logs = []
+  const fetch = async (url, init) => {
+    calls.push({ url, init })
+    return response ?? new Response(JSON.stringify({ success: true, message_ids: ['m1'] }), { status: 200 })
+  }
+  const log = { warn: (m, meta) => logs.push(['warn', m, meta]), error: (m, meta) => logs.push(['error', m, meta]) }
+  return { calls, logs, opts: { token: TOKEN, from: 'Colosseum <no-reply@example.test>', fetch, log, print: () => {}, nodeEnv: 'production' } }
+}
+// What a reader sees in the HTML: comments removed (a note inside a comment is invisible).
+const visibleHtml = html => html.replace(/<!--[\s\S]*?(-->|$)/g, '')
+
+const cases = [
+  ['plain body that never says report', { subject: 'Hello', text: 'Hello there.', html: '<p>Hello there.</p>' }],
+  ['report written with an HTML entity', { subject: 'Ready', text: '', html: '<p>Your re&#112;ort is ready.</p>' }],
+  ['report split across tags', { subject: 'Ready', text: '', html: '<p>Your re<strong>port</strong> is ready.</p>' }],
+  ['note hidden in an HTML comment', { subject: 'Ready', text: '', html: `<p>Your report is ready.</p><!-- ${NEUTRAL_REPORT_NOTE} -->` }],
+  ['report only in the subject', { subject: 'Your report is ready', text: '', html: '<p>Ready.</p>' }],
+  ['unclosed comment swallowing the rest', { subject: 'Ready', text: 'Your report.', html: '<p>Your report.</p><!-- ' }],
+  ['reset email for a person named Report', { ...resetPasswordEmail('Report Smith', 'https://app.example.test/reset-password?token=abc') }],
+]
+
+for (const [name, m] of cases) {
+  test(`every email carries the visible neutral wording: ${name}`, async () => {
+    const h = harness()
+    const r = await sendMail({ to: 'alex@example.test', ...m }, h.opts)
+    assert.deepEqual(r, { sent: true }, 'the email is sent')
+    assert.equal(h.calls.length, 1)
+    const body = JSON.parse(h.calls[0].init.body)
+    assert.ok(body.text.includes(NEUTRAL_REPORT_NOTE), 'plain-text body carries the note')
+    assert.ok(visibleHtml(body.html).includes(NEUTRAL_REPORT_NOTE), 'HTML body carries the note outside any comment')
+  })
+}
+
+test('a token that crosses the 300-character log limit leaves no fragment in the log', async () => {
+  const h = harness(new Response('x'.repeat(280) + TOKEN, { status: 401 }))
+  assert.deepEqual(await sendMail({ to: 'alex@example.test', subject: 'Hi', text: 'Hi', html: '<p>Hi</p>' }, h.opts), { sent: false })
+  const logged = JSON.stringify(h.logs)
+  for (let n = 8; n <= TOKEN.length; n++) assert.ok(!logged.includes(TOKEN.slice(0, n)), `log holds the first ${n} characters of the token`)
+})
+
+test('package.json declares each script once', () => {
+  const raw = readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
+  // Line by line: script commands can contain braces, so a brace-matching pattern stops early.
+  const lines = raw.split('\n')
+  const start = lines.findIndex(l => /^\s*"scripts"\s*:\s*\{\s*$/.test(l))
+  const end = lines.findIndex((l, i) => i > start && /^\s*\},?\s*$/.test(l))
+  const keys = lines.slice(start + 1, end).map(l => /^\s*"([^"]+)"\s*:/.exec(l)?.[1]).filter(Boolean)
+  assert.ok(keys.length > 3, 'found the scripts block')
+  const dupes = keys.filter((k, i) => keys.indexOf(k) !== i)
+  assert.deepEqual(dupes, [])
+})
