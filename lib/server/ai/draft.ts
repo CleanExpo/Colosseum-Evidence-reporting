@@ -35,6 +35,16 @@ export function selectProvider(config: AiConfig, fetchImpl?: typeof fetch): Draf
 
 const stamp = () => new Date().toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' })
 
+// Record ids in this app are DOC-<number> (the app finds references with /DOC-\d+/). Returns every DOC id that the
+// draft's text names but the request does not hold. The refs lists are already filtered by sanitiseDraft; this covers
+// the prose, so an AI draft can never point the reader at a record that is not in the job.
+export function inventedRecordIds(draft: Pick<ReportDraft, 'executiveSummary' | 'keyObservations' | 'nextSteps'>, body: DraftRequest): string[] {
+  const known = new Set(body.records.map(r => r.id.toUpperCase()))
+  const prose = [draft.executiveSummary, ...draft.keyObservations.map(o => o.text), ...draft.nextSteps.flatMap(s => [s.action, s.holder])].join('\n')
+  const named = (prose.match(/\bDOC-\d+\b/gi) ?? []).map(id => id.toUpperCase())
+  return Array.from(new Set(named.filter(id => !known.has(id))))
+}
+
 export async function draftReport(body: DraftRequest, config: AiConfig, fetchImpl?: typeof fetch): Promise<DraftOutcome> {
   const fallback = (reason: AiFailure['code']): DraftOutcome => ({ ok: false, draft: templateDraft(body), note: AI_UNAVAILABLE_NOTE, aiUnavailable: true, reason })
   const provider = selectProvider(config, fetchImpl)
@@ -44,6 +54,7 @@ export async function draftReport(body: DraftRequest, config: AiConfig, fetchImp
     const { output, usage } = await provider.generate({ instructions: DRAFT_INSTRUCTIONS, jobJson: JSON.stringify(body) })
     const draft: ReportDraft = { ...sanitiseDraft(output as Parameters<typeof sanitiseDraft>[0], body), source: 'ai', model: provider.model, generatedAt: stamp() }
     if (!draft.executiveSummary) throw new AiFailure('invalid_output')
+    if (inventedRecordIds(draft, body).length) throw new AiFailure('invalid_output')
     return { ok: true, draft, model: provider.model, usage, ms: Math.round(performance.now() - started) }
   } catch (error) {
     const failure = error instanceof AiFailure ? error : new AiFailure('invalid_output')

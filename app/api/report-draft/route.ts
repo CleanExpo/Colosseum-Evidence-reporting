@@ -1,28 +1,22 @@
 // Drafts the narrative parts of an evidence report with the configured AI provider (Claude by default).
 // The key stays on the server. If AI is unavailable for any reason, the template draft is returned with a plain-words note.
 import { NextResponse } from 'next/server'
-import { templateDraft, type DraftRequest } from '@/lib/report-draft'
+import { templateDraft } from '@/lib/report-draft'
 import { AI_UNAVAILABLE_NOTE, aiConfigured, draftReport } from '@/lib/server/ai/draft'
+import { DraftRequestSchema } from '@/lib/server/ai/request'
 import { audit } from '@/lib/server/audit'
 import { getSessionUser } from '@/lib/server/auth'
 import { db } from '@/lib/server/db'
 import { env } from '@/lib/server/env'
 import { clientIp, handle, HttpError, rateLimit, readJson } from '@/lib/server/http'
 import { log } from '@/lib/server/log'
-import { z } from 'zod'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-// Loose shape check. The draft logic reads only known fields and sanitiseDraft drops anything invented.
-const Body = z.object({
-  job: z.object({ id: z.string().max(60) }).passthrough(),
-  records: z.array(z.unknown()).max(300),
-  findings: z.array(z.unknown()).max(100),
-}).passthrough()
-
 export const POST = handle(async (request: Request) => {
-  const body = (await readJson(request, Body, 200_000)) as unknown as DraftRequest
+  // Full shape check (lib/server/ai/request.ts): a sparse or malformed body gets a 422 before any drafting.
+  const body = await readJson(request, DraftRequestSchema, 200_000)
   const config = env()
   if (!aiConfigured(config)) return NextResponse.json({ draft: templateDraft(body), note: AI_UNAVAILABLE_NOTE, aiUnavailable: true })
 
@@ -32,7 +26,7 @@ export const POST = handle(async (request: Request) => {
     if (user) rateLimit(`ai:${user.organisationId}`, config.AI_DRAFTS_PER_HOUR, 60 * 60 * 1000)
     else rateLimit(`ai:${clientIp(request)}`, config.DEMO_AI_DRAFTS_PER_HOUR, 60 * 60 * 1000)
   } catch (e) {
-    if (e instanceof HttpError) return NextResponse.json({ draft: templateDraft(body), note: 'Drafting limit reached for now, so this is a template draft. Try again later.' })
+    if (e instanceof HttpError) return NextResponse.json({ draft: templateDraft(body), note: 'Drafting limit reached for now, so this is a template draft. Try again later.', aiUnavailable: true })
     throw e
   }
 

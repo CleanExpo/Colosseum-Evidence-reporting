@@ -54,6 +54,36 @@ const assertNoKeyAnywhere = (out) => {
   assert.ok(!JSON.stringify(out).includes(KEY), 'key leaked into the result')
 }
 
+// A fake fetch that answers with a success response carrying the given draft object.
+function fakeDraft(draft) {
+  const body = structuredClone(fixture('success').body)
+  body.content[0].text = JSON.stringify(draft)
+  const calls = []
+  const fn = async (url, init) => { calls.push({ url: String(url), init }); return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }) }
+  fn.calls = calls
+  return fn
+}
+const okDraft = { executiveSummary: 'Two records were reviewed (DOC-001, DOC-002).', keyObservations: [{ text: 'Raw readings only (DOC-001).', refs: ['DOC-001'] }], nextSteps: [{ action: 'Ask for the invoice.', holder: 'Owner', priority: 'Low', refs: ['DOC-002'] }] }
+
+for (const [where, draft] of [
+  ['executive summary', { ...okDraft, executiveSummary: 'DOC-999 proves the cause.' }],
+  ['an observation', { ...okDraft, keyObservations: [{ text: 'See DOC-999.', refs: ['DOC-001'] }] }],
+  ['a next step action', { ...okDraft, nextSteps: [{ ...okDraft.nextSteps[0], action: 'Check DOC-999.' }] }],
+  ['a next step holder', { ...okDraft, nextSteps: [{ ...okDraft.nextSteps[0], holder: 'Whoever sent doc-999' }] }],
+]) {
+  test(`a record id that is not in the request, named in ${where}, returns the template draft`, async () => {
+    const out = await draftReport(request, config(), fakeDraft(draft))
+    assertFallback(out, 'invalid_output')
+    assert.ok(!JSON.stringify(out.draft).includes('999'), 'the invented id must not reach the draft')
+  })
+}
+
+test('a draft that names only record ids from the request is kept', async () => {
+  const out = await draftReport(request, config(), fakeDraft(okDraft))
+  assert.equal(out.ok, true)
+  assert.equal(out.draft.source, 'ai')
+})
+
 test('success: parses into the report draft shape, drops unknown refs, reports usage', async () => {
   const f = fakeFetch('success')
   const out = await draftReport(request, config(), f)

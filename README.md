@@ -15,7 +15,7 @@ Colosseum turns a restoration job's records into one evidence report you can exp
 ![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-4169E1?logo=postgresql&logoColor=white)
 ![Stripe](https://img.shields.io/badge/Stripe-Checkout-635BFF?logo=stripe&logoColor=white)
-![OpenAI](https://img.shields.io/badge/OpenAI-report_drafts-412991?logo=openai&logoColor=white)
+![Claude](https://img.shields.io/badge/Claude-report_drafts-D97757?logo=anthropic&logoColor=white)
 ![npm](https://img.shields.io/badge/npm-CB3837?logo=npm&logoColor=white)
 ![License](https://img.shields.io/badge/license-TBD-lightgrey)
 
@@ -49,7 +49,7 @@ It organises evidence. It does not make clearance or health determinations, and 
 
 **Reports**
 - Report builder that produces a numbered, source-referenced document (executive summary, scope and method, site details, records reviewed, chronology, sampling results, findings and information gaps)
-- "Draft with AI" writes the executive summary, key observations and next steps with OpenAI. Without a key, or if OpenAI is slow or down, it falls back to a plain template draft built from the job data
+- "Draft with AI" writes the executive summary, key observations and next steps with Claude. Without a key, or if the AI provider is slow, down or out of credits, it falls back to a plain template draft built from the job data
 - Free draft exports, or professional exports that spend one report credit
 - Print-ready layout through the browser
 
@@ -81,7 +81,7 @@ It organises evidence. It does not make clearance or health determinations, and 
 | Database | PostgreSQL with Prisma 7 (`@prisma/adapter-pg`) |
 | Auth | Signed JWT sessions with `jose`, bcrypt password hashing, Zod validation |
 | Payments | Stripe Checkout, webhooks and customer portal |
-| AI | OpenAI Responses API (any compatible endpoint via `OPENAI_BASE_URL`) |
+| AI | Claude via the Anthropic Messages API (default); OpenAI Responses API only with `AI_PROVIDER=openai` |
 | Email | Mailtrap (Email Sending API) |
 | Analytics | Vercel Analytics (production only) |
 
@@ -222,7 +222,7 @@ npm run test:api                              # local
 npm run test:api -- https://your-staging-url     # any other server
 ```
 
-The smoke test creates a throwaway account, runs through health, registration, login, uploads, exports, AI drafts, billing, the webhook, the activity log, password change, logout and account deletion, then cleans up. You should see `All passed`. Stripe and OpenAI checks show `SKIP` until those keys are set.
+The smoke test creates a throwaway account, runs through health, registration, login, uploads, exports, AI drafts, billing, the webhook, the activity log, password change, logout and account deletion, then cleans up. You should see `All passed`. Stripe and AI draft checks show `SKIP` until those keys are set.
 
 Before any deploy:
 
