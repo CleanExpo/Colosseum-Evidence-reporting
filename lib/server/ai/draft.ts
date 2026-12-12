@@ -3,11 +3,13 @@
 import { sanitiseDraft, templateDraft, type DraftRequest, type ReportDraft } from '@/lib/report-draft'
 import { log } from '@/lib/server/log'
 import { idLikeTokens } from '@/lib/ids'
+import { bannedInGeneratedText } from '@/lib/wording-guard.mjs'
 import { createAnthropicProvider } from './anthropic'
 import { createOpenAiProvider } from './openai'
 import { AiFailure, DRAFT_INSTRUCTIONS, DraftOutputSchema, type DraftProvider, type DraftUsage } from './provider'
 
 export const AI_UNAVAILABLE_NOTE = 'AI drafting is unavailable right now, so this is the template draft.'
+export const AI_WORDING_NOTE = 'The AI draft used wording a neutral evidence report cannot use, so this is the template draft.'
 
 export type AiConfig = {
   AI_PROVIDER: 'anthropic' | 'openai'
@@ -21,7 +23,7 @@ export type AiConfig = {
 
 export type DraftOutcome =
   | { ok: true; draft: ReportDraft; model: string; usage: DraftUsage | null; ms: number }
-  | { ok: false; draft: ReportDraft; note: string; aiUnavailable: true; reason: AiFailure['code'] }
+  | { ok: false; draft: ReportDraft; note: string; aiUnavailable: true; reason: AiFailure['code'] | 'banned_wording' }
 
 export const aiConfigured = (config: Pick<AiConfig, 'AI_PROVIDER' | 'ANTHROPIC_API_KEY' | 'OPENAI_API_KEY'>) =>
   Boolean(config.AI_PROVIDER === 'openai' ? config.OPENAI_API_KEY : config.ANTHROPIC_API_KEY)
@@ -46,6 +48,16 @@ export function unknownIdentifiers(draft: Pick<ReportDraft, 'executiveSummary' |
   return idLikeTokens(prose).filter(id => !held.has(id))
 }
 
+// The AI prose must follow the neutral-report wording rules (UNI-3900, PM-39), with the same banned phrases as the
+// copy scan (lib/wording-guard.mjs) but no exceptions: any banned phrase anywhere in any prose field is a hit.
+// draftReport checks the FULL provider answer before sanitiseDraft trims it, and the trimmed draft again, so a banned
+// item past a length or count limit is never cut off quietly while the rest is kept as AI. Any hit sends the user to
+// the whole template draft.
+type DraftProse = { executiveSummary: string; keyObservations: { text: string }[]; nextSteps: { action: string; holder: string }[] }
+export function bannedWordingIn(draft: DraftProse): string[] {
+  return bannedInGeneratedText([draft.executiveSummary, ...draft.keyObservations.map(o => o.text), ...draft.nextSteps.flatMap(s => [s.action, s.holder])])
+}
+
 export async function draftReport(body: DraftRequest, config: AiConfig, fetchImpl?: typeof fetch): Promise<DraftOutcome> {
   const fallback = (reason: AiFailure['code']): DraftOutcome => ({ ok: false, draft: templateDraft(body), note: AI_UNAVAILABLE_NOTE, aiUnavailable: true, reason })
   const provider = selectProvider(config, fetchImpl)
@@ -57,6 +69,10 @@ export async function draftReport(body: DraftRequest, config: AiConfig, fetchImp
     if (!parsed.success) throw new AiFailure('invalid_output')
     const draft: ReportDraft = { ...sanitiseDraft(parsed.data, body), source: 'ai', model: provider.model, generatedAt: stamp() }
     if (unknownIdentifiers(draft, body).length) throw new AiFailure('invalid_output')
+    if (bannedWordingIn(parsed.data).length || bannedWordingIn(draft).length) {
+      log.warn('AI draft used banned wording, using template', { provider: provider.name, model: provider.model })
+      return { ok: false, draft: templateDraft(body), note: AI_WORDING_NOTE, aiUnavailable: true, reason: 'banned_wording' }
+    }
     return { ok: true, draft, model: provider.model, usage, ms: Math.round(performance.now() - started) }
   } catch (error) {
     const failure = error instanceof AiFailure ? error : new AiFailure('invalid_output')
