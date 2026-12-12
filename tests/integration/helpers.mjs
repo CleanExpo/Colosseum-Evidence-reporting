@@ -54,7 +54,10 @@ export async function workspace(client) {
   return r.data
 }
 
-export function upload(client, { ref = docRef(), jobRef = 'CL-2025-041', name = 'evidence.png', type = 'image/png', bytes = PNG, kind = 'Photographs' } = {}) {
+// The upload route only fills a record row that already exists (UNI-3904), so by default the record is saved first,
+// as the app does. Its answer is ignored: a test may race, share a ref across businesses, or be signed out.
+export async function upload(client, { ref = docRef(), jobRef = 'CL-2025-041', name = 'evidence.png', type = 'image/png', bytes = PNG, kind = 'Photographs', withRecord = true } = {}) {
+  if (withRecord) await client.call('/api/workspace/sync', { method: 'PUT', json: { records: { create: [{ id: ref, jobId: jobRef, name, type: kind, date: '01 Dec 2026', size: '1 KB', status: 'Needs review' }] } } }).catch(() => null)
   const form = new FormData()
   form.set('file', new File([bytes], name, { type }))
   form.set('ref', ref); form.set('jobRef', jobRef); form.set('type', kind); form.set('date', '01 Dec 2026')

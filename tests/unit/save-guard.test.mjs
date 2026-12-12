@@ -152,3 +152,26 @@ test('every other upload error leaves the upload unconfirmed, never removed', ()
   for (const e of [new TypeError('Failed to fetch'), { status: 500 }, { status: 409, code: 'id_taken' }, { status: 422, code: 'bad_type' }, { status: 413 }, undefined])
     assert.equal(uploadOutcome(e), 'unconfirmed', JSON.stringify(e))
 })
+
+// Verdict round 4 (Codex, b9757ae): a queued upload kept a record number that a delete then freed for reuse, so a
+// retry could attach the old file to a new record. A tab never reuses a record number, and a delete cancels the upload.
+import { nextRecordIds, dropUploadsFor } from '../../lib/save-guard.ts'
+
+test('new record numbers continue above every number this tab has used, even after a delete', () => {
+  assert.deepEqual(nextRecordIds(12, [{ id: 'DOC-010' }], 2), { ids: ['DOC-013', 'DOC-014'], high: 14 })
+  assert.deepEqual(nextRecordIds(20, [{ id: 'DOC-005' }], 1), { ids: ['DOC-021'], high: 21 }, 'DOC-006 to DOC-020 were used and deleted')
+  assert.deepEqual(nextRecordIds(0, [{ id: 'DOC-007' }], 1), { ids: ['DOC-008'], high: 8 })
+})
+
+test('a 409 renumbers a record above every number this tab has used, not only above what is held', () => {
+  const s = { jobs: [], selectedJobId: '', reviewed: {}, requested: [], records: [{ id: 'DOC-010', jobId: 'CL-2026-001' }], findings: [] }
+  const out = renumberTakenWithMap(s, { jobs: new Set(), findings: new Set(), records: new Set() }, { jobs: [], findings: [], records: ['DOC-010'] }, { records: 30 })
+  assert.deepEqual(out.records, { 'DOC-010': 'DOC-031' })
+})
+
+test('deleting a record cancels its queued or failed upload, following renumbers', () => {
+  const r = addRenames(emptyRenames(), {}, {}, { 'DOC-010': 'DOC-016' })
+  const list = [{ id: 'DOC-010' }, { id: 'DOC-011' }]
+  assert.deepEqual(dropUploadsFor(list, r, 'DOC-016').map(u => u.id), ['DOC-011'])
+  assert.deepEqual(dropUploadsFor(list, r, 'DOC-011').map(u => u.id), ['DOC-010'])
+})

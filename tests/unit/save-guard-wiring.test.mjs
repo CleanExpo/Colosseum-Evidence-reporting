@@ -95,3 +95,18 @@ test('an unconfirmed upload keeps its file for a retry, and the evidence screen 
   assert.match(src, /pendingUploads\.current\.push\(\.\.\.failedUploads\)/)
   assert.match(src, /<EvidenceView[^>]*unconfirmed=\{failedUploads\.length\}[^>]*onRetry=\{retryUploads\}/)
 })
+
+// Verdict round 4 (Codex, b9757ae): numbers are never reused, and a delete cancels the record's upload.
+test('new records take numbers from the tab high-water mark', () => {
+  assert.match(src, /nextRecordIds\(accountStore\.recordHigh\.current, /)
+  assert.doesNotMatch(src, /let n = Math\.max\(0, \.\.\.records\.map/)
+})
+
+test('a 409 renumber starts above the tab high-water mark', () => {
+  assert.match(src, /renumberTakenWithMap\(st\.store, saved, held, \{ records: recordHigh\.current \}\)/)
+})
+
+test('deleting a record cancels its queued and failed uploads', () => {
+  assert.match(src, /pendingUploads\.current = dropUploadsFor\(pendingUploads\.current, renames, /)
+  assert.match(src, /setFailedUploads\(f => dropUploadsFor\(f, renames, /)
+})

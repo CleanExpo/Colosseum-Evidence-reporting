@@ -85,7 +85,10 @@ async function main() {
   r = await call('/api/workspace/sync', { method: 'PUT', json: { settings: { onboarded: true } } })
   check('workspace sync: saves changes', r.status === 200, r.data?.error)
 
-  // Files
+  // Files. The upload route fills a record the save already created (UNI-3904), so save the records first.
+  const smokeRecord = ref => ({ id: ref, jobId: jobRef, name: 'smoke-lab.pdf', type: 'Laboratory results', date: '06 Dec 2026', size: '1 KB', status: 'Needs review' })
+  r = await call('/api/workspace/sync', { method: 'PUT', json: { records: { create: [smokeRecord('DOC-900'), smokeRecord('DOC-901')] } } })
+  check('workspace sync: records saved before upload', r.status === 200, r.data?.error)
   const pdf = new FormData()
   pdf.append('file', new Blob(['%PDF-1.4\n% smoke test\n'], { type: 'application/pdf' }), 'smoke-lab.pdf')
   pdf.append('ref', 'DOC-900'); pdf.append('jobRef', jobRef); pdf.append('type', 'Laboratory results'); pdf.append('date', '06 Dec 2026')

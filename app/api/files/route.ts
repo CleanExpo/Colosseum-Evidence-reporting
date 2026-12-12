@@ -38,21 +38,18 @@ export const POST = handle(async (request: Request) => {
   if (!job) throw new HttpError(404, 'Job not found')
   const name = safeFileName(file.name)
   const size = file.size > 1024 * 1024 ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`
-  // A record that already holds a file is never overwritten: two sessions that picked the same new record id would
-  // otherwise replace one piece of evidence with another. The write itself carries the condition, so two uploads at the
-  // same moment cannot both win: a record row without a file is filled only while fileSize is still null (one row
-  // updated, or none), and a new row is created only if none exists (a unique-key clash means another upload won).
+  // An upload only fills a record row the save already created, in the same job, while it still has no file
+  // (UNI-3904). It never creates a row, so an upload still in flight cannot bring back a record the person deleted,
+  // and a stored file is never overwritten. The write carries the condition, so two uploads at the same moment
+  // cannot both win.
   const data = { jobRef: meta.data.jobRef, name, type: meta.data.type, date: meta.data.date, size, mime, fileSize: file.size, fileData: bytes }
-  const taken = () => new HttpError(409, 'A file is already stored for this record. Add the new file as a new record.', 'record_has_file')
   const where = { organisationId: user.organisationId, ref: meta.data.ref }
-  const filled = await db.record.updateMany({ where: { ...where, fileSize: null }, data })
+  const filled = await db.record.updateMany({ where: { ...where, jobRef: meta.data.jobRef, fileSize: null }, data })
   if (filled.count === 0) {
-    try {
-      await db.record.create({ data: { ...where, status: 'Needs review', ...data } })
-    } catch (error) {
-      if ((error as { code?: string }).code === 'P2002') throw taken()
-      throw error
-    }
+    const row = await db.record.findUnique({ where: { organisationId_ref: where }, select: { jobRef: true, fileSize: true } })
+    if (!row) throw new HttpError(409, 'This record is not saved yet, or it was removed.', 'record_missing')
+    if (row.fileSize !== null) throw new HttpError(409, 'A file is already stored for this record. Add the new file as a new record.', 'record_has_file')
+    throw new HttpError(409, 'This record belongs to a different job.', 'record_mismatch')
   }
   await audit('file.uploaded', { request, organisationId: user.organisationId, userId: user.id, meta: { ref: meta.data.ref, jobRef: meta.data.jobRef, name, mime, bytes: file.size } })
   return NextResponse.json({ ok: true, fileUrl: `/api/files/${encodeURIComponent(meta.data.ref)}` }, { status: 201 })

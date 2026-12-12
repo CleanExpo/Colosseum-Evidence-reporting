@@ -11,9 +11,9 @@ import {
 import { toast } from '@/components/toast'
 import { AccountSecurity } from '@/components/account-security'
 import { pathFor, viewFor } from '@/lib/routes'
-import { findingId, idNumber, nextJobId, recordId } from '@/lib/ids'
+import { findingId, idNumber, nextJobId } from '@/lib/ids'
 import { renumberTakenWithMap, type Held } from '@/lib/renumber'
-import { serialFlusher, addRenames, resolveId, originOf, emptyRenames, confirmedRef, splitUploads, uploadOutcome, type Confirmed, type Renames } from '@/lib/save-guard'
+import { serialFlusher, addRenames, resolveId, originOf, emptyRenames, confirmedRef, splitUploads, uploadOutcome, nextRecordIds, dropUploadsFor, type Confirmed, type Renames } from '@/lib/save-guard'
 import MarketingSite from '@/components/marketing-site'
 import { GettingStarted, OnboardingFlow, type ChecklistItem } from '@/components/onboarding'
 import { ColosseumLogo } from '@/components/brand'
@@ -93,6 +93,8 @@ function useAccountStore(initial: Store) {
   // Jobs and records a save from this tab has stored. Only these numbers may be named by upload, export or AI draft (UNI-3904).
   const [confirmed, setConfirmed] = useState<Confirmed>(() => ({ jobs: new Set(initial.jobs.map(j => j.id)), records: new Set(initial.records.map(r => r.id)) }))
   const synced = useRef<Content>(contentOf(initial))
+  // The highest record number this tab has used, deleted records included. New and renumbered records go above it.
+  const recordHigh = useRef<number>(Math.max(0, ...initial.records.map(r => idNumber(r.id))))
   const latest = useRef<Store>(initial)
   const timer = useRef<number | undefined>(undefined)
   // One save at a time, always from the latest state (UNI-3904).
@@ -118,7 +120,8 @@ function useAccountStore(initial: Store) {
         // Saves never overlap, so synced.current lists exactly what this tab has saved.
         const saved = { jobs: new Set(synced.current.jobs.map(j => j.id)), findings: new Set(synced.current.findings.map(f => f.id)), records: new Set(synced.current.records.map(r => r.id)) }
         setState(st => {
-          const out = renumberTakenWithMap(st.store, saved, held)
+          const out = renumberTakenWithMap(st.store, saved, held, { records: recordHigh.current })
+          recordHigh.current = Math.max(recordHigh.current, ...out.store.records.map(r => idNumber(r.id)))
           return out.store === st.store ? st : { store: out.store, renames: addRenames(st.renames, out.jobs, out.findings, out.records) }
         })
         setSaveState('saving')
@@ -139,7 +142,7 @@ function useAccountStore(initial: Store) {
     return () => window.removeEventListener('beforeunload', warn)
   }, [store, flush])
   const update = useCallback((patch: Partial<Store> | ((s: Store) => Partial<Store>)) => setState(st => ({ ...st, store: { ...st.store, ...(typeof patch === 'function' ? patch(st.store) : patch) } })), [])
-  return { store, update, reset: () => undefined, ready: true, saveState, renames, confirmed }
+  return { store, update, reset: () => undefined, ready: true, saveState, renames, confirmed, recordHigh }
 }
 
 // ---------- helpers ----------
@@ -631,8 +634,9 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   const upload = (files: FileList | null) => {
     if (!files || !selectedJob) return
     const list = Array.from(files)
-    let n = Math.max(0, ...records.map(r => idNumber(r.id)))
-    const added: RecordItem[] = list.map(f => ({ id: recordId(++n), jobId: selectedJob.id, name: f.name, type: f.type.startsWith('image/') ? 'Photographs' : /csv|sheet|excel/.test(f.type) ? 'Moisture readings' : 'Other records', date: todayStamp(), size: f.size > 1024 * 1024 ? `${(f.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1024))} KB`, status: 'Needs review', fileUrl: URL.createObjectURL(f), mime: f.type }))
+    const next = nextRecordIds(accountStore.recordHigh.current, records, list.length)
+    accountStore.recordHigh.current = next.high
+    const added: RecordItem[] = list.map((f, i) => ({ id: next.ids[i], jobId: selectedJob.id, name: f.name, type: f.type.startsWith('image/') ? 'Photographs' : /csv|sheet|excel/.test(f.type) ? 'Moisture readings' : 'Other records', date: todayStamp(), size: f.size > 1024 * 1024 ? `${(f.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1024))} KB`, status: 'Needs review', fileUrl: URL.createObjectURL(f), mime: f.type }))
     update(s => ({ records: [...added, ...s.records], jobs: touchJob(selectedJob.id)(s) }))
     mark('upload')
     toast.success(`${list.length} record${list.length === 1 ? '' : 's'} added`, { description: `Saved to ${selectedJob.name}.` })
@@ -733,7 +737,7 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
     {mobileNav && <div className="mobile-nav-backdrop" onClick={() => setMobileNav(false)}><div onClick={e => e.stopPropagation()}><Sidebar active={active} setActive={activate} collapsed={false} setCollapsed={setCollapsed} jobCount={jobs.length} credits={credits} profile={profile} job={selectedJob} /></div></div>}
     {creating && <CreateJobModal newJobId={nextJobId(jobs.map(j => j.id), new Date().getFullYear())} onClose={() => setCreating(false)} onCreate={j => { update(s => ({ jobs: [j, ...s.jobs], selectedJobId: j.id })); mark('job'); setCreating(false); activate('Evidence library'); toast.success(`${j.name} created`, { description: 'Add its records next.' }) }} />}
     {editingJob && <CreateJobModal initial={editingJob} onClose={() => setEditingJob(null)} onCreate={j => { const id = resolveId(renames.jobs, j.id); update(s => ({ jobs: s.jobs.map(item => item.id === id ? { ...j, id } : item) })); setEditingJob(null) }} />}
-    {selectedRecord && <RecordModal record={selectedRecord} organization={profile.organization} onClose={() => setSelectedRecordId(null)} onToggleReviewed={() => update(s => ({ records: s.records.map(r => r.id === selectedRecord.id ? { ...r, status: r.status === 'Reviewed' ? 'Needs review' : 'Reviewed' } : r) }))} onDelete={() => { update(s => ({ records: s.records.filter(r => r.id !== selectedRecord.id) })); setSelectedRecordId(null); toast.success(`${selectedRecord.name} removed`) }} />}
+    {selectedRecord && <RecordModal record={selectedRecord} organization={profile.organization} onClose={() => setSelectedRecordId(null)} onToggleReviewed={() => update(s => ({ records: s.records.map(r => r.id === selectedRecord.id ? { ...r, status: r.status === 'Reviewed' ? 'Needs review' : 'Reviewed' } : r) }))} onDelete={() => { pendingUploads.current = dropUploadsFor(pendingUploads.current, renames, selectedRecord.id); setFailedUploads(f => dropUploadsFor(f, renames, selectedRecord.id)); update(s => ({ records: s.records.filter(r => r.id !== selectedRecord.id) })); setSelectedRecordId(null); toast.success(`${selectedRecord.name} removed`) }} />}
     {checkout && <CheckoutModal item={checkout} onClose={() => setCheckout(null)} onConfirm={confirmPurchase} />}
     {help && <HelpDrawer onClose={() => setHelp(false)} onGo={activate} onReplay={() => { setHelp(false); update({ onboarded: false }) }} />}
     {ready && !onboarded && <OnboardingFlow profile={profile} workTypes={workTypes} onSkip={() => update({ onboarded: true })} onFinish={(p, types, start) => { update({ profile: p, workTypes: types, onboarded: true, checklistHidden: false }); if (start === 'new') setCreating(true); else { update({ selectedJobId: initialJobs[0].id }); activate('Overview') } toast.success(`Welcome, ${p.name.split(' ')[0]}`, { description: 'Your workspace is ready.' }) }} />}

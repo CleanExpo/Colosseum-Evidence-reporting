@@ -23,7 +23,8 @@ export function renumberTaken<S extends Shape>(s: S, saved: Saved, held: Held): 
 }
 
 // Same, and says which numbers moved, so open edit windows can follow their item (UNI-3904).
-export function renumberTakenWithMap<S extends Shape>(s: S, saved: Saved, held: Held): { store: S; jobs: Record<string, string>; findings: Record<string, string>; records: Record<string, string> } {
+// floor.records: the tab's record high-water mark, so a renumbered record never takes a number this tab used before.
+export function renumberTakenWithMap<S extends Shape>(s: S, saved: Saved, held: Held, floor: { records?: number } = {}): { store: S; jobs: Record<string, string>; findings: Record<string, string>; records: Record<string, string> } {
   const takenJobs = new Set(held.jobs), takenFindings = new Set(held.findings)
   const jobPool = [...held.jobs, ...s.jobs.map(j => j.id)]
   const jobMap = new Map<string, string>()
@@ -40,7 +41,7 @@ export function renumberTakenWithMap<S extends Shape>(s: S, saved: Saved, held: 
     findingMap.set(f.id, findingId(++top))
   }
   const heldRecords = held.records ?? [], takenRecords = new Set(heldRecords), savedRecords = saved.records ?? new Set<string>()
-  let topRecord = Math.max(0, ...[...heldRecords, ...s.records.map(r => r.id)].map(idNumber))
+  let topRecord = Math.max(0, floor.records ?? 0, ...[...heldRecords, ...s.records.map(r => r.id)].map(idNumber))
   const recordMap = new Map<string, string>()
   for (const r of s.records) {
     if (savedRecords.has(r.id) || !takenRecords.has(r.id)) continue

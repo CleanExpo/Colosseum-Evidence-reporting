@@ -148,3 +148,33 @@ test('a retried upload after a lost reply gets record_has_file and the stored fi
   assert.deepEqual(Buffer.from(down.buf), PNG)
   assert.equal((await stored('Record', email, 'DOC-950', 'fileSize'))[0], PNG.length)
 })
+
+// Verdict round 4 (Codex, b9757ae): the upload route only fills an existing record row in the same job. It never
+// creates one, so an upload still in flight cannot bring back a record the person deleted.
+test('an upload for a record that does not exist is refused and creates nothing', async () => {
+  const { client, email, j } = await withJob()
+  const r = await upload(client, { ref: 'DOC-960', jobRef: j, withRecord: false })
+  assert.equal(r.status, 409, JSON.stringify(r.data))
+  assert.equal(r.data?.code, 'record_missing')
+  assert.deepEqual(await stored('Record', email, 'DOC-960', 'name'), [])
+})
+
+test('an upload that lands after the record was deleted does not bring it back', async () => {
+  const { client, email, j } = await withJob()
+  assert.equal((await sync(client, { records: { create: [record('DOC-970', j)] } })).status, 200)
+  assert.equal((await sync(client, { records: { remove: ['DOC-970'] } })).status, 200)
+  const r = await upload(client, { ref: 'DOC-970', jobRef: j, withRecord: false })
+  assert.equal(r.status, 409, JSON.stringify(r.data))
+  assert.equal(r.data?.code, 'record_missing')
+  assert.deepEqual(await stored('Record', email, 'DOC-970', 'name'), [])
+})
+
+test('an upload naming a different job than its record is refused and the record stays empty', async () => {
+  const { client, email, j } = await withJob()
+  const other = newJobRef()
+  assert.equal((await sync(client, { jobs: { create: [job(other, 'Other job')] }, records: { create: [record('DOC-980', j)] } })).status, 200)
+  const r = await upload(client, { ref: 'DOC-980', jobRef: other, withRecord: false })
+  assert.equal(r.status, 409, JSON.stringify(r.data))
+  assert.equal(r.data?.code, 'record_mismatch')
+  assert.deepEqual(await stored('Record', email, 'DOC-980', 'fileSize'), [null])
+})

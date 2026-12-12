@@ -1,3 +1,4 @@
+import { idNumber, recordId } from '@/lib/ids'
 // UNI-3904: two rules that keep a tab's saves honest.
 // 1. One save at a time. A save asked for while another is in flight runs once, after it, from the latest state.
 //    So a 409 is always judged against the list of items this tab has really saved.
@@ -79,4 +80,18 @@ export function splitUploads<T extends { id: string; jobId: string }>(pending: T
     if (jobRef && ref) ready.push({ ...u, jobRef, ref }); else waiting.push(u)
   }
   return { ready, waiting }
+}
+
+// 6. A tab never reuses a record number. A queued or failed upload holds its record's number; if a delete freed that
+//    number and a new record took it, a retry would attach the old file to the new record. New numbers therefore
+//    continue above every number this tab has used (the high-water mark), deleted ones included.
+export function nextRecordIds(high: number, records: { id: string }[], count: number): { ids: string[]; high: number } {
+  let n = Math.max(high, 0, ...records.map(r => idNumber(r.id)))
+  const ids = Array.from({ length: count }, () => recordId(++n))
+  return { ids, high: n }
+}
+
+// 7. Deleting a record cancels its queued or failed upload, whichever number the upload still holds.
+export function dropUploadsFor<T extends { id: string }>(list: T[], renames: Renames, id: string): T[] {
+  return list.filter(u => resolveId(renames.records, u.id) !== id)
 }
