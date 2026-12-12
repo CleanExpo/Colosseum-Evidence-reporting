@@ -46,7 +46,7 @@ no validated-science or hygienist claim until UNI-3776 sign-offs exist.
 | PM-36 | Findings status "Verified against source" | demo-data.ts:65; colosseum-app.tsx:325 | WRONG-CLAIM | Reads as a verification claim; set only by the user dropdown (colosseum-app.tsx:326), nothing verifies. Wording close to ruling (a)/(c). | code reading only (provisional) |
 | PM-37 | Gaps listed with neutral question and holder; mark as requested | marketing-site.tsx:150-157; colosseum-app.tsx:328 | WORKS | requested[] synced in settings (sync/route.ts:25). | code reading only (provisional) |
 | PM-38 | "Draft with AI": every line cites its record | marketing-site.tsx:65; report-document.tsx:148; colosseum-app.tsx:414 | BROKEN | sanitiseDraft (report-draft.ts:66-75) only strips unknown ids; observations with zero refs are kept (line 72 filters on text only). Model sees metadata and <=600-char excerpt only (report-draft.ts:33); uploaded files have no excerpt. | code reading only (provisional) |
-| PM-39 | AI never makes health, clearance or compliance calls | colosseum-app.tsx:414; report-draft/route.ts:20 | BROKEN | Prompt-only control, no output filter on executiveSummary (report-draft.ts:71). | code reading only (provisional) |
+| PM-39 | AI never makes health, clearance or compliance calls | colosseum-app.tsx:414; report-draft/route.ts:20 | WORKS | The AI prose (summary, observations, next-step actions and holders) is checked with the shared wording rules (lib/wording-guard.mjs) in lib/server/ai/draft.ts bannedWordingIn; any banned phrase returns the template draft with AI_WORDING_NOTE (UNI-3900). | tests/unit/draft-wording.test.mjs (7 claims in 4 places, positive controls; 4 of 4 planted defects caught) |
 | PM-40 | AI falls back to template when no key, slow, or down | README; SETUP.md:82-83 | WORKS | report-draft/route.ts:60,68,90,106. | code reading only (provisional) |
 | PM-41 | Model default "gpt-6.2-sol" | env.ts:29; README; SETUP.md:23 | BROKEN | Unverified model name; if it does not exist upstream, every call fails (route.ts:87-91) and silently returns template with a note. Needs runtime proof. | code reading only (provisional) |
 | PM-42 | Report builder: numbered, source-referenced document | README (Reports) | WORKS | report-document.tsx; colosseum-app.tsx:388. | code reading only (provisional) |
@@ -131,4 +131,4 @@ Tenant isolation per route is in promise-inventory.md, list B5. Runtime-tested r
 - `/api/workspace/ids`
 - `/api/workspace/sync`
 
-Counts: {"WORKS":60,"MISSING":9,"BROKEN":14,"WRONG-CLAIM":5,"FAKE":8}
+Counts: {"WORKS":61,"MISSING":9,"BROKEN":13,"WRONG-CLAIM":5,"FAKE":8}
