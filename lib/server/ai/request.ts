@@ -3,13 +3,14 @@
 // Unknown keys are dropped, so nothing outside this list is sent to an AI provider.
 import { z } from 'zod'
 import type { DraftRequest } from '@/lib/report-draft'
+import { FindingId, JobId, RecordId, RecordRef } from '@/lib/ids'
 
 const text = (max: number) => z.string().max(max)
-const refs = z.array(text(200)).max(100)
+const refs = z.array(RecordRef).max(100)
 
 export const DraftRequestSchema = z.object({
   job: z.object({
-    id: text(60),
+    id: JobId,
     name: text(300),
     address: text(500),
     client: text(300),
@@ -17,7 +18,7 @@ export const DraftRequestSchema = z.object({
     description: text(5000),
   }),
   records: z.array(z.object({
-    id: text(60),
+    id: RecordId,
     name: text(500),
     type: text(200),
     date: text(100),
@@ -25,7 +26,7 @@ export const DraftRequestSchema = z.object({
     excerpt: text(2000).optional(),
   })).max(300),
   findings: z.array(z.object({
-    id: text(60),
+    id: FindingId,
     title: text(500),
     body: text(5000),
     status: text(100),

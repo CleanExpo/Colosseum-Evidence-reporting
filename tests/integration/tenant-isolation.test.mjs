@@ -1,12 +1,12 @@
 // Two separate businesses must never see or change each other's evidence or credits.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { register, upload, workspace, orgIdOf, credits, pendingPayment, signedEvent, sendWebhook, completedSession, uid, PNG, closeDb } from './helpers.mjs'
+import { register, upload, workspace, orgIdOf, credits, pendingPayment, signedEvent, sendWebhook, completedSession, uid, PNG, closeDb, docRef, newJobRef } from './helpers.mjs'
 after(closeDb)
 
 test('another business cannot download my evidence file', async () => {
   const a = await register(); const b = await register()
-  const up = await upload(a.client, { ref: `ISO-${uid()}` })
+  const up = await upload(a.client, { ref: docRef() })
   assert.equal(up.status, 201)
   assert.equal((await a.client.call(`/api/files/${up.ref}`)).status, 200)
   assert.equal((await b.client.call(`/api/files/${up.ref}`)).status, 404)
@@ -14,7 +14,7 @@ test('another business cannot download my evidence file', async () => {
 
 test('another business using the same record ref gets its own record and mine is unchanged', async () => {
   const a = await register(); const b = await register()
-  const ref = `ISO-${uid()}`
+  const ref = docRef()
   await upload(a.client, { ref, name: 'a-original.png' })
   const text = Buffer.from('fictional note from business B\n')
   assert.equal((await upload(b.client, { ref, name: 'b-note.txt', type: 'text/plain', bytes: text, kind: 'Inspection notes' })).status, 201)
@@ -55,7 +55,7 @@ test('another business cannot export against my job by sending its ref', async (
 test('another business cannot export a job that only I hold', async () => {
   const a = await register(); const b = await register()
   const orgB = await orgIdOf(b.email)
-  const ref = `ONLYA-${uid()}`
+  const ref = newJobRef()
   const job = { id: ref, name: 'Fictional job held by A only', address: '', client: '', incidentDate: '', assigned: '', description: '', status: 'Evidence gathering', updated: 'Just now' }
   assert.equal((await a.client.call('/api/workspace/sync', { method: 'PUT', json: { jobs: { upsert: [job], remove: [] } } })).status, 200)
   const creditsB = await credits(orgB)

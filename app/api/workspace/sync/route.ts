@@ -3,26 +3,26 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/server/db'
+import { FindingId, JobId, RecordId, RecordRef } from '@/lib/ids'
 import { assertSameOrigin, handle, HttpError, readJson, requireUser } from '@/lib/server/http'
 
 export const runtime = 'nodejs'
 
 const s = (max: number) => z.string().max(max)
-const Ref = z.string().min(1).max(40).regex(/^[A-Za-z0-9._-]+$/, 'Invalid reference')
-const Job = z.object({ id: Ref, name: s(160).min(1), address: s(240), client: s(160), incidentDate: s(40), assigned: s(120), description: s(4000), status: s(40), updated: s(60) })
+const Job = z.object({ id: JobId, name: s(160).min(1), address: s(240), client: s(160), incidentDate: s(40), assigned: s(120), description: s(4000), status: s(40), updated: s(60) })
 const Event = z.object({ title: s(200), text: s(2000), tag: s(60) })
-const Record = z.object({ id: Ref, jobId: Ref, name: s(240).min(1), type: s(80), date: s(60), size: s(30), status: s(40), excerpt: s(8000).optional(), event: Event.optional(), mime: s(120).optional() })
-const Finding = z.object({ id: Ref, jobId: Ref, title: s(300).min(1), body: s(6000), status: s(60), support: z.array(s(300)).max(60), conflict: z.array(s(300)).max(60), gap: s(2000), question: s(2000), holder: s(240) })
-const set = <T extends z.ZodType>(item: T) => z.object({ upsert: z.array(item).max(500).default([]), remove: z.array(Ref).max(500).default([]) }).optional()
+const Record = z.object({ id: RecordId, jobId: JobId, name: s(240).min(1), type: s(80), date: s(60), size: s(30), status: s(40), excerpt: s(8000).optional(), event: Event.optional(), mime: s(120).optional() })
+const Finding = z.object({ id: FindingId, jobId: JobId, title: s(300).min(1), body: s(6000), status: s(60), support: z.array(RecordRef).max(60), conflict: z.array(RecordRef).max(60), gap: s(2000), question: s(2000), holder: s(240) })
+const set = <T extends z.ZodType, I extends z.ZodType>(item: T, id: I) => z.object({ upsert: z.array(item).max(500).default([]), remove: z.array(id).max(500).default([]) }).optional()
 
 const Body = z.object({
-  jobs: set(Job),
-  records: set(Record),
-  findings: set(Finding),
+  jobs: set(Job, JobId),
+  records: set(Record, RecordId),
+  findings: set(Finding, FindingId),
   settings: z.object({
-    selectedJobId: s(40).optional(),
-    reviewed: z.record(z.string().max(40), z.array(s(80)).max(40)).optional(),
-    requested: z.array(s(40)).max(500).optional(),
+    selectedJobId: JobId.optional(),
+    reviewed: z.record(JobId, z.array(s(80)).max(40)).optional(),
+    requested: z.array(FindingId).max(500).optional(),
     onboarded: z.boolean().optional(),
     checklistHidden: z.boolean().optional(),
     workTypes: z.array(s(60)).max(20).optional(),

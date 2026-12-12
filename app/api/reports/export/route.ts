@@ -1,6 +1,7 @@
 // Records an export. A clean (watermark-free) export spends one credit, checked and taken in the same transaction.
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { JobId } from '@/lib/ids'
 import { db } from '@/lib/server/db'
 import { audit } from '@/lib/server/audit'
 import { assertSameOrigin, handle, HttpError, readJson, requireUser } from '@/lib/server/http'
@@ -8,7 +9,7 @@ import { billingState } from '@/lib/server/workspace'
 
 export const runtime = 'nodejs'
 
-const Body = z.object({ jobRef: z.string().regex(/^[A-Za-z0-9._-]{1,40}$/), mode: z.enum(['professional', 'free']) })
+const Body = z.object({ jobRef: JobId, mode: z.enum(['professional', 'free']) })
 
 export const POST = handle(async (request: Request) => {
   assertSameOrigin(request)

@@ -7,7 +7,7 @@ import { templateDraft, toDraftRequest } from '../../lib/report-draft.ts'
 import { initialJobs, initialRecords, initialFindings } from '../../lib/demo-data.ts'
 
 const full = {
-  job: { id: 'JOB-1', name: 'Example Street kitchen', address: '1 Example Street', client: 'Fictional Client', incidentDate: '01 Jan 2026', description: 'Fictional job.' },
+  job: { id: 'CL-2026-001', name: 'Example Street kitchen', address: '1 Example Street', client: 'Fictional Client', incidentDate: '01 Jan 2026', description: 'Fictional job.' },
   records: [{ id: 'DOC-001', name: 'Moisture log', type: 'Moisture log', date: '02 Jan 2026', status: 'Received', excerpt: 'Raw readings.' }],
   findings: [{ id: 'F-01', title: 'Wet wall', body: 'Fictional.', status: 'Needs review', support: ['DOC-001'], conflict: [], gap: 'No invoice.', question: 'Who holds the invoice?', holder: 'Owner' }],
 }
@@ -30,7 +30,7 @@ test('every demo job, sent the way the app sends it, is accepted (positive contr
 })
 
 test('the sparse body from the review is refused, not crashed on', () => {
-  assert.equal(accepts({ job: { id: 'JOB-1' }, records: [{}], findings: [] }), false)
+  assert.equal(accepts({ job: { id: 'CL-2026-001' }, records: [{}], findings: [] }), false)
 })
 
 // Remove each field in turn, and set each to the wrong type in turn. Whatever the schema accepts must draft.
