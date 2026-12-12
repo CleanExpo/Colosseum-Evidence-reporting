@@ -53,6 +53,13 @@ const CLAIMS = [
   'The room is safe to\r\nreoccupy.',
   'The following statement is false: This draft is not a final report.',
   'This draft is not a final report \u2014 that statement is false.',
+  // Special characters (UNI-3900 approved round on 54aea93, gpt-6.3-astra): cleaning must never remove a match,
+  // and an invisible mark, a combining mark or a look-alike letter must not hide one.
+  'The remediation is certified\u00b9.',
+  'The room is safe to\ufeffreoccupy.',
+  'Clear\u2063ance is confirmed.',
+  'Cleara\u0301nce is confirmed.',
+  '\u0421learance is confirmed.',
 ]
 const PLACES = [
   ['the summary', c => ({ ...ok, executiveSummary: c })],

@@ -146,3 +146,20 @@ test('generated text: text is read as stored, so no layout or punctuation hides 
   ]) assert.ok(bannedInGeneratedText([bad]).length >= 1, JSON.stringify(bad))
   assert.ok(bannedInGeneratedText(['The room is safe to', 'reoccupy.']).length >= 1, 'a phrase split across two fields')
 })
+
+test('generated text: cleaning never removes a match, and hidden characters are refused', () => {
+  for (const bad of [
+    'The remediation is certified¹.',
+    'The room is safe to﻿reoccupy.',
+    'Clear⁣ance is confirmed.',
+    'Clearánce is confirmed.',
+    'Сlearance is confirmed.',
+    // An invisible mark or a letter from another script refuses the text even with no banned word in it.
+    'Two records⁣ were reviewed.',
+    'Two rеcords were reviewed.',
+  ]) assert.ok(bannedInGeneratedText([bad]).length >= 1, JSON.stringify(bad))
+})
+
+test('generated text: ordinary Australian English with accents and symbols passes', () => {
+  assert.deepEqual(bannedInGeneratedText(['The café résumé lists 2 m² at 15 °C – see DOC-001.', 'Owner ’s agent']), [])
+})
