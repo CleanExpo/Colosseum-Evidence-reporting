@@ -52,8 +52,13 @@ test('a negation in one clause does not excuse a banned phrase in the next claus
   assert.equal(findHits('<p>No fee - your final report is ready</p>').length, 1)
   assert.equal(findHits('<p>No fee \u2013 we guarantee results</p>').length, 1)
   assert.equal(findHits('<p>No fee \u2014 a clearance in one day</p>').length, 1)
+  // A sentence end with no space after it is a break too.
+  assert.equal(findHits('<p>No fee.Your final report is ready</p>').length, 1)
   // A negation in the same clause still excuses the phrase, and a hyphen inside a word is not a clause break.
   assert.equal(findHits('<p>Upload the files; it is not a final report.</p>').length, 0)
+  // A comma is not a break: one negation covers the house disclaimer list.
+  assert.equal(findHits('<p>It is never a final report, health, clearance or compliance finding.</p>').length, 0)
+  assert.equal(findHits('<p>Version 2.Draft only, not a final report.</p>').length, 0)
   assert.equal(findHits('<p>A non-final draft; never a clearance</p>').length, 0)
   assert.equal(findHits('It is not a safe-to-reoccupy finding').length, 0)
 })
