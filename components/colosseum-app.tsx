@@ -13,7 +13,7 @@ import { AccountSecurity } from '@/components/account-security'
 import { pathFor, viewFor } from '@/lib/routes'
 import { findingId, idNumber, nextJobId, recordId } from '@/lib/ids'
 import { renumberTakenWithMap, type Held } from '@/lib/renumber'
-import { serialFlusher, addRenames, resolveId, originOf, emptyRenames, type Renames } from '@/lib/save-guard'
+import { serialFlusher, addRenames, resolveId, originOf, emptyRenames, confirmedRef, splitUploads, type Renames } from '@/lib/save-guard'
 import MarketingSite from '@/components/marketing-site'
 import { GettingStarted, OnboardingFlow, type ChecklistItem } from '@/components/onboarding'
 import { ColosseumLogo } from '@/components/brand'
@@ -88,6 +88,8 @@ function useAccountStore(initial: Store) {
   const [state, setState] = useState<{ store: Store; renames: Renames }>(() => ({ store: initial, renames: emptyRenames() }))
   const { store, renames } = state
   const [saveState, setSaveState] = useState<SaveState>('saved')
+  // Jobs a save from this tab has stored. Only these numbers may be named by upload, export or AI draft (UNI-3904).
+  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(() => new Set(initial.jobs.map(j => j.id)))
   const synced = useRef<Content>(contentOf(initial))
   const latest = useRef<Store>(initial)
   const timer = useRef<number | undefined>(undefined)
@@ -104,6 +106,7 @@ function useAccountStore(initial: Store) {
       if (profileChanged) await api('/api/account', { method: 'PATCH', body: JSON.stringify(now.profile) })
       if (any || settingsChanged) await api('/api/workspace/sync', { method: 'PUT', body: JSON.stringify({ jobs, records, findings, settings: settingsChanged ? now.settings : undefined }) })
       synced.current = now
+      setConfirmed(new Set(now.jobs.map(j => j.id)))
       setSaveState('saved')
     } catch (error) {
       // Another tab saved a job or finding under the same new number. Nothing was written: give this tab's unsaved new
@@ -134,7 +137,7 @@ function useAccountStore(initial: Store) {
     return () => window.removeEventListener('beforeunload', warn)
   }, [store, flush])
   const update = useCallback((patch: Partial<Store> | ((s: Store) => Partial<Store>)) => setState(st => ({ ...st, store: { ...st.store, ...(typeof patch === 'function' ? patch(st.store) : patch) } })), [])
-  return { store, update, reset: () => undefined, ready: true, saveState, renames }
+  return { store, update, reset: () => undefined, ready: true, saveState, renames, confirmed }
 }
 
 // ---------- helpers ----------
@@ -361,7 +364,7 @@ function FindingsView({ findings, allFindings, setFindings, records, onOpenRecor
 }
 
 // ---------- report builder ----------
-function ReportView({ findings, records, onOpenRecord, job, profile, credits, addons, reviewed, setReviewed, onExport, onBuyCredits, onSwitchJob }: { findings: Finding[]; records: RecordItem[]; onOpenRecord: (r: RecordItem) => void; job: Job; profile: Profile; credits: number; addons: string[]; reviewed: string[]; setReviewed: (v: string[]) => void; onExport: (mode: 'professional' | 'free') => boolean | Promise<boolean>; onBuyCredits: () => void; onSwitchJob: () => void }) {
+function ReportView({ jobRef = () => job.id, findings, records, onOpenRecord, job, profile, credits, addons, reviewed, setReviewed, onExport, onBuyCredits, onSwitchJob }: { jobRef?: () => string | null; findings: Finding[]; records: RecordItem[]; onOpenRecord: (r: RecordItem) => void; job: Job; profile: Profile; credits: number; addons: string[]; reviewed: string[]; setReviewed: (v: string[]) => void; onExport: (mode: 'professional' | 'free') => boolean | Promise<boolean>; onBuyCredits: () => void; onSwitchJob: () => void }) {
   const [activeSection, setActiveSection] = useState(REPORT_SECTIONS[0])
   const [scope, setScope] = useState('To organise the records received, document the chronology described in those records, and present source-linked observations, conflicts and information gaps for professional review.')
   const [limitations, setLimitations] = useState('This report is limited to the records listed in the source register. Missing dates, measurements, methods and confirmations stay identified as not provided. No independent site determination, clearance decision or health finding is made.')
@@ -375,9 +378,11 @@ function ReportView({ findings, records, onOpenRecord, job, profile, credits, ad
   useEffect(() => { try { const saved = localStorage.getItem(draftKey); if (saved) setDraft(JSON.parse(saved)) } catch { /* ignore */ } }, [draftKey])
   const saveDraft = (d: ReportDraft) => { setDraft(d); try { localStorage.setItem(draftKey, JSON.stringify(d)) } catch { /* ignore */ } }
   const draftWithAi = async () => {
+    const ref = jobRef()
+    if (!ref) { setAiNote('This job is still being saved. Try again in a moment.'); return }
     setAiBusy(true); setAiNote('')
     try {
-      const res = await fetch('/api/report-draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(toDraftRequest(job, records, findings, profile.organization)) })
+      const res = await fetch('/api/report-draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(toDraftRequest({ ...job, id: ref }, records, findings, profile.organization)) })
       const data = await res.json()
       if (data.draft) saveDraft(data.draft)
       setAiNote(data.note ?? (data.draft?.source === 'ai' ? 'Drafted from this job’s records. Read it through and edit anything that isn’t right.' : ''))
@@ -549,6 +554,7 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   const { store, update, reset, ready } = live ? accountStore : demoStore
   const saveState: SaveState = live ? accountStore.saveState : 'saved'
   const renames = live ? accountStore.renames : NO_RENAMES
+  const jobRefFor = (id: string): string | null => live ? confirmedRef(accountStore.confirmed, renames, id) : id
   const { jobs, records, findings, credits, ledger, exports, addons, profile, selectedJobId, reviewed, requested, onboarded, checklistHidden, workTypes, progress } = store
   const mark = useCallback((key: string) => update(s => s.progress.includes(key) ? {} : { progress: [...s.progress, key] }), [update])
   const [workspaceEntered, setWorkspaceEntered] = useState(live)
@@ -626,16 +632,27 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
     update(s => ({ records: [...added, ...s.records], jobs: touchJob(selectedJob.id)(s) }))
     mark('upload')
     toast.success(`${list.length} record${list.length === 1 ? '' : 's'} added`, { description: `Saved to ${selectedJob.name}.` })
-    if (live) added.forEach(async (rec, i) => {
-      const form = new FormData(); form.append('file', list[i]); form.append('ref', rec.id); form.append('jobRef', rec.jobId); form.append('type', rec.type); form.append('date', rec.date)
+    if (live) { pendingUploads.current.push(...added.map((rec, i) => ({ rec, file: list[i], jobId: rec.jobId }))); setUploadTick(t => t + 1) }
+  }
+  // Uploads wait until their job is confirmed, then go under its confirmed number (UNI-3904).
+  const pendingUploads = useRef<{ rec: RecordItem; file: File; jobId: string }[]>([])
+  const [uploadTick, setUploadTick] = useState(0)
+  useEffect(() => {
+    if (!live || !pendingUploads.current.length) return
+    const { ready, waiting } = splitUploads(pendingUploads.current, accountStore.confirmed, renames)
+    pendingUploads.current = waiting
+    ready.forEach(async ({ rec, file, jobRef }) => {
+      const form = new FormData(); form.append('file', file); form.append('ref', rec.id); form.append('jobRef', jobRef); form.append('type', rec.type); form.append('date', rec.date)
       try { const res = await api<{ fileUrl: string }>('/api/files', { method: 'POST', body: form }); update(st => ({ records: st.records.map(r => r.id === rec.id ? { ...r, fileUrl: res.fileUrl } : r) })) }
       catch (e) { update(st => ({ records: st.records.filter(r => r.id !== rec.id) })); toast.error(`${rec.name} wasn’t uploaded`, { description: (e as Error).message }) }
     })
-  }
+  }, [live, accountStore.confirmed, renames, uploadTick, update])
   const recordExport = async (mode: 'professional' | 'free'): Promise<boolean> => {
     if (live) {
+      const jobRef = jobRefFor(selectedJob.id)
+      if (!jobRef) { toast.error('This job is still being saved', { description: 'Try the export again in a moment.' }); return false }
       try {
-        const res = await api<{ billing: Pick<Store, 'credits' | 'ledger' | 'exports' | 'addons'> }>('/api/reports/export', { method: 'POST', body: JSON.stringify({ jobRef: selectedJob.id, mode }) })
+        const res = await api<{ billing: Pick<Store, 'credits' | 'ledger' | 'exports' | 'addons'> }>('/api/reports/export', { method: 'POST', body: JSON.stringify({ jobRef, mode }) })
         update(res.billing); mark('export')
         toast.success(mode === 'professional' ? 'Clean draft ready' : 'Free draft ready', { description: `${mode === 'professional' ? '1 export used. ' : ''}Choose “Save as PDF” in the print window.` })
         return true
@@ -693,7 +710,7 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   else if (active === 'Evidence library') content = <EvidenceView live={live} job={selectedJob} records={jobRecords} onUpload={upload} search={search} onOpen={r => setSelectedRecordId(r.id)} onSwitchJob={switchJob} />
   else if (active === 'Timeline') content = <TimelineView job={selectedJob} records={jobRecords} onOpen={r => setSelectedRecordId(r.id)} onSwitchJob={switchJob} />
   else if (active === 'Findings & analysis') content = <FindingsView key={originOf(renames.jobs, selectedJob.id)} resolveFinding={id => resolveId(renames.findings, id)} resolveJob={id => resolveId(renames.jobs, id)} findings={jobFindings} allFindings={findings} setFindings={fn => { update(s => ({ findings: fn(s.findings), jobs: touchJob(selectedJob.id)(s) })); mark('finding') }} records={jobRecords} onOpenRecord={r => setSelectedRecordId(r.id)} job={selectedJob} onEditJob={() => setEditingJob(selectedJob)} onSwitchJob={switchJob} requested={requested} toggleRequested={id => { mark('gap'); update(s => ({ requested: s.requested.includes(id) ? s.requested.filter(x => x !== id) : [...s.requested, id] })) }} />
-  else if (active === 'Report builder') content = <ReportView key={selectedJob.id} findings={jobFindings} records={jobRecords} onOpenRecord={r => setSelectedRecordId(r.id)} job={selectedJob} profile={profile} credits={credits} addons={addons} reviewed={reviewed[selectedJob.id] ?? []} setReviewed={v => { update(s => ({ reviewed: { ...s.reviewed, [selectedJob.id]: v } })); if (v.length >= REPORT_SECTIONS.length - 1) mark('review') }} onExport={recordExport} onBuyCredits={() => activate('Billing & usage')} onSwitchJob={switchJob} />
+  else if (active === 'Report builder') content = <ReportView key={originOf(renames.jobs, selectedJob.id)} jobRef={() => jobRefFor(selectedJob.id)} findings={jobFindings} records={jobRecords} onOpenRecord={r => setSelectedRecordId(r.id)} job={selectedJob} profile={profile} credits={credits} addons={addons} reviewed={reviewed[selectedJob.id] ?? []} setReviewed={v => { update(s => ({ reviewed: { ...s.reviewed, [selectedJob.id]: v } })); if (v.length >= REPORT_SECTIONS.length - 1) mark('review') }} onExport={recordExport} onBuyCredits={() => activate('Billing & usage')} onSwitchJob={switchJob} />
   else if (active === 'Reports') content = <ReportsView jobs={jobs} exports={exports} onBuild={job => openJob(job, 'Report builder')} />
   else if (active === 'Billing & usage') content = <BillingView credits={credits} ledger={ledger} addons={addons} onBuy={startCheckout} exports={exports} live={live} onPortal={openPortal} />
   else if (active === 'Settings') content = <SettingsView key={JSON.stringify(profile)} profile={profile} setProfile={p => update({ profile: p })} onReset={() => { reset(); toast.success('Demo workspace reset') }} account={account?.user} onSignOut={signOut} />

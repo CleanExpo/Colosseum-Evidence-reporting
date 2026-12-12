@@ -43,3 +43,20 @@ export function addRenames(prev: Renames, jobs: IdMap, findings: IdMap): Renames
 
 export const resolveId = (t: Track, id: string): string => t.current[id] ?? id
 export const originOf = (t: Track, id: string): string => t.first[id] ?? id
+
+// 3. Only the save may name a job the server has not confirmed. Upload, export and AI draft ask here first: a job
+//    number counts only once a save from this tab has stored it (and after a 409, only under its new number).
+//    Otherwise a file, an export or a draft could be filed under another tab's job with the same number.
+export function confirmedRef(confirmed: ReadonlySet<string>, renames: Renames, id: string): string | null {
+  const now = resolveId(renames.jobs, id)
+  return confirmed.has(now) ? now : null
+}
+
+export function splitUploads<T extends { jobId: string }>(pending: T[], confirmed: ReadonlySet<string>, renames: Renames): { ready: (T & { jobRef: string })[]; waiting: T[] } {
+  const ready: (T & { jobRef: string })[] = [], waiting: T[] = []
+  for (const u of pending) {
+    const jobRef = confirmedRef(confirmed, renames, u.jobId)
+    if (jobRef) ready.push({ ...u, jobRef }); else waiting.push(u)
+  }
+  return { ready, waiting }
+}

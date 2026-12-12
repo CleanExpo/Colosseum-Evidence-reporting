@@ -26,6 +26,27 @@ test('the open job editor saves onto the renumbered job', () => {
   assert.match(src, /onCreate=\{j => \{ const id = resolveId\(renames\.jobs, j\.id\); update\(s => \(\{ jobs: s\.jobs\.map\(item => item\.id === id \? \{ \.\.\.j, id \} : item\) \}\)\)/)
 })
 
+test('only a save from this tab confirms a job number', () => {
+  assert.match(hook, /synced\.current = now\n\s+setConfirmed\(new Set\(now\.jobs\.map\(j => j\.id\)\)\)/)
+})
+
+test('an upload names only a confirmed job number', () => {
+  assert.match(src, /splitUploads\(pendingUploads\.current, accountStore\.confirmed, renames\)/)
+  assert.match(src, /form\.append\('jobRef', jobRef\)/)
+  assert.doesNotMatch(src, /form\.append\('jobRef', rec\.jobId\)/)
+})
+
+test('an export names only a confirmed job number', () => {
+  assert.match(src, /const jobRef = jobRefFor\(selectedJob\.id\)\n\s+if \(!jobRef\) \{/)
+  assert.match(src, /'\/api\/reports\/export', \{ method: 'POST', body: JSON\.stringify\(\{ jobRef, mode \}\) \}/)
+})
+
+test('an AI draft names only a confirmed job number and keeps its screen through a renumbering', () => {
+  assert.match(src, /const ref = jobRef\(\)\n\s+if \(!ref\) \{/)
+  assert.match(src, /toDraftRequest\(\{ \.\.\.job, id: ref \}, records, findings, profile\.organization\)/)
+  assert.match(src, /<ReportView key=\{originOf\(renames\.jobs, selectedJob\.id\)\} jobRef=\{\(\) => jobRefFor\(selectedJob\.id\)\}/)
+})
+
 test('the open finding editor saves onto the renumbered finding and keeps its draft', () => {
   assert.match(src, /<FindingsView key=\{originOf\(renames\.jobs, selectedJob\.id\)\} resolveFinding=\{id => resolveId\(renames\.findings, id\)\} resolveJob=\{id => resolveId\(renames\.jobs, id\)\}/)
   assert.match(src, /id: editingFinding \? resolveFinding\(draft\.id\) : draft\.id, jobId: resolveJob\(draft\.jobId\)/)

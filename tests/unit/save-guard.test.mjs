@@ -70,3 +70,30 @@ test('renumbering reports which numbers changed', () => {
   assert.deepEqual(out.findings, { 'F-07': 'F-08' })
   assert.equal(out.store.findings[0].jobId, 'CL-2026-005')
 })
+
+// Verdict round (Codex, 74a2055): a request other than the save named a job the server had not confirmed for this
+// tab, so an upload could land on another tab's job with the same number. Upload, export and AI draft now ask first.
+import { confirmedRef, splitUploads } from '../../lib/save-guard.ts'
+
+test('a job this tab has not saved yet has no confirmed number', () => {
+  const r = emptyRenames()
+  assert.equal(confirmedRef(new Set(['CL-2026-001']), r, 'CL-2026-004'), null)
+  assert.equal(confirmedRef(new Set(['CL-2026-001']), r, 'CL-2026-001'), 'CL-2026-001')
+})
+
+test('a renumbered job is confirmed under its new number only', () => {
+  const r = addRenames(emptyRenames(), { 'CL-2026-004': 'CL-2026-005' }, {})
+  assert.equal(confirmedRef(new Set(['CL-2026-004']), r, 'CL-2026-004'), null, 'the old number belongs to the other tab now')
+  assert.equal(confirmedRef(new Set(['CL-2026-005']), r, 'CL-2026-004'), 'CL-2026-005')
+})
+
+test('an upload waits until its job is confirmed, then goes to the renumbered job', () => {
+  const pending = [{ id: 'DOC-010', jobId: 'CL-2026-004' }, { id: 'DOC-011', jobId: 'CL-2026-001' }]
+  const first = splitUploads(pending, new Set(['CL-2026-001']), emptyRenames())
+  assert.deepEqual(first.ready.map(u => [u.id, u.jobRef]), [['DOC-011', 'CL-2026-001']])
+  assert.deepEqual(first.waiting.map(u => u.id), ['DOC-010'])
+  const r = addRenames(emptyRenames(), { 'CL-2026-004': 'CL-2026-005' }, {})
+  const later = splitUploads(first.waiting, new Set(['CL-2026-001', 'CL-2026-005']), r)
+  assert.deepEqual(later.ready.map(u => [u.id, u.jobRef]), [['DOC-010', 'CL-2026-005']])
+  assert.equal(later.waiting.length, 0)
+})
