@@ -67,7 +67,7 @@ no validated-science or hygienist claim until UNI-3776 sign-offs exist.
 | PM-57 | Does not decide clearance, health, compliance | marketing-site.tsx:438,638; README:30; colosseum-app.tsx:473 | WORKS | Negative statements, compliant with ruling (a). | code reading only (provisional) |
 | PM-58 | "Automated conclusions: Off" setting | colosseum-app.tsx:473 | FAKE | Static label; not a real switch. "Require source references: On" also static. | code reading only (provisional) |
 | PM-59 | Data stored in private workspace, only your team can open | marketing-site.tsx:444,639 | WORKS | All routes org-scoped (see Part B5). "Hosting location and retention" unspecified. | runtime: tests/integration/tenant-isolation.test.mjs passed |
-| PM-60 | "Real Colosseum screen" / "not a mock-up" | marketing-site.tsx:98,195 | FAKE | Tour demos run on fictional data; screenshots are static webp in public/screens (not verified to exist). | code reading only (provisional) |
+| PM-60 | "Real Colosseum screen" / "not a mock-up" | marketing-site.tsx:98,195 | WORKS | The four pictures in public/screens are captured from the live demo (fictional data) by scripts/capture-screens.mjs, which records each picture's hash and on-screen words in public/screens/manifest.json (UNI-3897). | tests/unit/screens-guard.test.mjs (hash, wording and page-reference checks; 5 of 5 planted defects caught) |
 | PM-61 | Live demo runs in browser (localStorage) with simulated checkout | README (No-account demo); colosseum-app.tsx:27,456-463 | WORKS | useStore localStorage; CheckoutModal simulated. Demo credits are fake by design. | code reading only (provisional) |
 | PM-62 | Demo checkout "Your branding" etc. simulate purchase | colosseum-app.tsx:641-646 | FAKE | Client-only credit grant, clearly labelled demo. | code reading only (provisional) |
 | PM-63 | Each dashboard page has its own URL | README; TESTING.md:79-81 | WORKS | lib/routes.ts:18-38; colosseum-app.tsx:563-577. | code reading only (provisional) |
@@ -131,4 +131,4 @@ Tenant isolation per route is in promise-inventory.md, list B5. Runtime-tested r
 - `/api/workspace/ids`
 - `/api/workspace/sync`
 
-Counts: {"WORKS":60,"MISSING":8,"BROKEN":14,"WRONG-CLAIM":5,"FAKE":9}
+Counts: {"WORKS":60,"MISSING":9,"BROKEN":14,"WRONG-CLAIM":5,"FAKE":8}
