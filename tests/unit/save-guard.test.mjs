@@ -89,11 +89,12 @@ test('a renumbered job is confirmed under its new number only', () => {
 
 test('an upload waits until its job is confirmed, then goes to the renumbered job', () => {
   const pending = [{ id: 'DOC-010', jobId: 'CL-2026-004' }, { id: 'DOC-011', jobId: 'CL-2026-001' }]
-  const first = splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-010', 'DOC-011']) }, emptyRenames())
+  const keys = new Map([['DOC-010', 'k10'], ['DOC-011', 'k11']])
+  const first = splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-010', 'DOC-011']), keys }, emptyRenames())
   assert.deepEqual(first.ready.map(u => [u.id, u.jobRef]), [['DOC-011', 'CL-2026-001']])
   assert.deepEqual(first.waiting.map(u => u.id), ['DOC-010'])
   const r = addRenames(emptyRenames(), { 'CL-2026-004': 'CL-2026-005' }, {})
-  const later = splitUploads(first.waiting, { jobs: new Set(['CL-2026-001', 'CL-2026-005']), records: new Set(['DOC-010', 'DOC-011']) }, r)
+  const later = splitUploads(first.waiting, { jobs: new Set(['CL-2026-001', 'CL-2026-005']), records: new Set(['DOC-010', 'DOC-011']), keys }, r)
   assert.deepEqual(later.ready.map(u => [u.id, u.jobRef]), [['DOC-010', 'CL-2026-005']])
   assert.equal(later.waiting.length, 0)
 })
@@ -130,11 +131,11 @@ test('record renames chain and resolve like job renames', () => {
 
 test('an upload waits until both its job and its record are confirmed, then sends the renumbered record', () => {
   const pending = [{ id: 'DOC-010', jobId: 'CL-2026-001' }]
-  const noRecord = splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set() }, emptyRenames())
+  const noRecord = splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(), keys: new Map() }, emptyRenames())
   assert.equal(noRecord.ready.length, 0, 'job confirmed but record not yet saved: wait')
   const r = addRenames(emptyRenames(), {}, {}, { 'DOC-010': 'DOC-016' })
-  assert.equal(splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-010']) }, r).ready.length, 0, 'the old number belongs to the other tab now')
-  const ok = splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-016']) }, r)
+  assert.equal(splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-010']), keys: new Map([['DOC-010', 'k10']]) }, r).ready.length, 0, 'the old number belongs to the other tab now')
+  const ok = splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-016']), keys: new Map([['DOC-016', 'k16']]) }, r)
   assert.deepEqual(ok.ready.map(u => [u.ref, u.jobRef]), [['DOC-016', 'CL-2026-001']])
   assert.equal(confirmedRecord(new Set(['DOC-016']), r, 'DOC-010'), 'DOC-016')
 })
@@ -174,4 +175,13 @@ test('deleting a record cancels its queued or failed upload, following renumbers
   const list = [{ id: 'DOC-010' }, { id: 'DOC-011' }]
   assert.deepEqual(dropUploadsFor(list, r, 'DOC-016').map(u => u.id), ['DOC-011'])
   assert.deepEqual(dropUploadsFor(list, r, 'DOC-011').map(u => u.id), ['DOC-010'])
+})
+
+// Verdict round 5 (Codex, 2a20783): an upload carries its record's server-made key, never just the number.
+test('an upload waits for its record key, and goes with the key of its own record only', () => {
+  const pending = [{ id: 'DOC-020', jobId: 'CL-2026-001' }]
+  const base = { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-020']) }
+  assert.equal(splitUploads(pending, { ...base, keys: new Map() }, emptyRenames()).ready.length, 0, 'no key from this tab save: wait')
+  const ok = splitUploads(pending, { ...base, keys: new Map([['DOC-020', 'key-020'], ['DOC-021', 'key-021']]) }, emptyRenames())
+  assert.deepEqual(ok.ready.map(u => [u.ref, u.key]), [['DOC-020', 'key-020']])
 })

@@ -91,7 +91,7 @@ function useAccountStore(initial: Store) {
   const { store, renames } = state
   const [saveState, setSaveState] = useState<SaveState>('saved')
   // Jobs and records a save from this tab has stored. Only these numbers may be named by upload, export or AI draft (UNI-3904).
-  const [confirmed, setConfirmed] = useState<Confirmed>(() => ({ jobs: new Set(initial.jobs.map(j => j.id)), records: new Set(initial.records.map(r => r.id)) }))
+  const [confirmed, setConfirmed] = useState<Confirmed>(() => ({ jobs: new Set(initial.jobs.map(j => j.id)), records: new Set(initial.records.map(r => r.id)), keys: new Map() }))
   const synced = useRef<Content>(contentOf(initial))
   // The highest record number this tab has used, deleted records included. New and renumbered records go above it.
   const recordHigh = useRef<number>(Math.max(0, ...initial.records.map(r => idNumber(r.id))))
@@ -108,9 +108,10 @@ function useAccountStore(initial: Store) {
     setSaveState('saving')
     try {
       if (profileChanged) await api('/api/account', { method: 'PATCH', body: JSON.stringify(now.profile) })
-      if (any || settingsChanged) await api('/api/workspace/sync', { method: 'PUT', body: JSON.stringify({ jobs, records, findings, settings: settingsChanged ? now.settings : undefined }) })
+      let keys: { [ref: string]: string } = {}
+      if (any || settingsChanged) keys = (await api<{ uploadKeys?: { [ref: string]: string } }>('/api/workspace/sync', { method: 'PUT', body: JSON.stringify({ jobs, records, findings, settings: settingsChanged ? now.settings : undefined }) })).uploadKeys ?? {}
       synced.current = now
-      setConfirmed({ jobs: new Set(now.jobs.map(j => j.id)), records: new Set(now.records.map(r => r.id)) })
+      setConfirmed(c => ({ jobs: new Set(now.jobs.map(j => j.id)), records: new Set(now.records.map(r => r.id)), keys: new Map([...c.keys, ...Object.entries(keys)]) }))
       setSaveState('saved')
     } catch (error) {
       // Another tab saved a job, record or finding under the same new number. Nothing was written: give this tab's unsaved new
@@ -652,8 +653,8 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
     if (!live || !pendingUploads.current.length) return
     const { ready, waiting } = splitUploads(pendingUploads.current, accountStore.confirmed, renames)
     pendingUploads.current = waiting
-    ready.forEach(async ({ rec, file, jobRef, ref, id, jobId }) => {
-      const form = new FormData(); form.append('file', file); form.append('ref', ref); form.append('jobRef', jobRef); form.append('type', rec.type); form.append('date', rec.date)
+    ready.forEach(async ({ rec, file, jobRef, ref, key, id, jobId }) => {
+      const form = new FormData(); form.append('file', file); form.append('ref', ref); form.append('jobRef', jobRef); form.append('key', key); form.append('type', rec.type); form.append('date', rec.date)
       try { const res = await api<{ fileUrl: string }>('/api/files', { method: 'POST', body: form }); update(st => ({ records: st.records.map(r => r.id === ref ? { ...r, fileUrl: res.fileUrl } : r) })) }
       catch (e) {
         if (uploadOutcome(e) === 'stored') { update(st => ({ records: st.records.map(r => r.id === ref ? { ...r, fileUrl: `/api/files/${encodeURIComponent(ref)}` } : r) })); return }

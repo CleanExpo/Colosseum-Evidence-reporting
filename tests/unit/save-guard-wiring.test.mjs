@@ -27,7 +27,7 @@ test('the open job editor saves onto the renumbered job', () => {
 })
 
 test('only a save from this tab confirms a job number', () => {
-  assert.match(hook, /synced\.current = now\n\s+setConfirmed\(\{ jobs: new Set\(now\.jobs\.map\(j => j\.id\)\)/)
+  assert.match(hook, /synced\.current = now\n\s+setConfirmed\(c => \(\{ jobs: new Set\(now\.jobs\.map\(j => j\.id\)\)/)
 })
 
 test('an upload names only a confirmed job number', () => {
@@ -69,7 +69,7 @@ test('a record waiting for its file is still saved, so the save (not the upload)
 test('a 409 renumbers records this tab never saved and remembers where they went', () => {
   assert.match(src, /records: new Set\(synced\.current\.records\.map/)
   assert.match(src, /addRenames\(st\.renames, out\.jobs, out\.findings, out\.records\)/)
-  assert.match(src, /setConfirmed\(\{ jobs: new Set\(now\.jobs\.map\(j => j\.id\)\), records: new Set\(now\.records\.map\(r => r\.id\)\) \}\)/)
+  assert.match(src, /setConfirmed\(c => \(\{ jobs: new Set\(now\.jobs\.map\(j => j\.id\)\), records: new Set\(now\.records\.map\(r => r\.id\)\), keys: /)
 })
 
 test('an upload names only its confirmed record number', () => {
@@ -109,4 +109,15 @@ test('a 409 renumber starts above the tab high-water mark', () => {
 test('deleting a record cancels its queued and failed uploads', () => {
   assert.match(src, /pendingUploads\.current = dropUploadsFor\(pendingUploads\.current, renames, /)
   assert.match(src, /setFailedUploads\(f => dropUploadsFor\(f, renames, /)
+})
+
+// Verdict round 5 (Codex, 2a20783): uploads carry the server-made key that this tab's save returned.
+test('the save keeps the upload keys the server returns', () => {
+  assert.match(src, /uploadKeys\?: \{ \[ref: string\]: string \}/)
+  assert.match(src, /keys: new Map\(\[\.\.\.c\.keys, \.\.\.Object\.entries\(keys\)\]\)/)
+})
+
+test('every upload sends its record key', () => {
+  assert.match(src, /ready\.forEach\(async \(\{ rec, file, jobRef, ref, key,/)
+  assert.match(src, /form\.append\('key', key\)/)
 })

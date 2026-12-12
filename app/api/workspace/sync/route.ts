@@ -39,6 +39,10 @@ export const PUT = handle(async (request: Request) => {
   const user = await requireUser()
   const body = await readJson(request, Body)
   const organisationId = user.organisationId
+  // Each record row this save creates gets its server-made id back as an upload key (UNI-3904). A record number can
+  // be freed by a delete and taken again by another tab; the key never is, so an upload carrying it can only fill
+  // the row it was made for.
+  const uploadKeys: { [ref: string]: string } = {}
   try {
     await db.$transaction(async tx => {
       if (body.findings?.remove.length) await tx.finding.deleteMany({ where: { organisationId, ref: { in: body.findings.remove } } })
@@ -51,10 +55,10 @@ export const PUT = handle(async (request: Request) => {
         if (done.count === 0) await tx.job.create({ data: { organisationId, ref: j.id, ...jobData(j) } })
       }
       const recordData = (r: z.infer<typeof Record>) => ({ jobRef: r.jobId, name: r.name, type: r.type, date: r.date, size: r.size, status: r.status, excerpt: r.excerpt ?? null, event: r.event ?? undefined, mime: r.mime ?? null })
-      for (const r of body.records?.create ?? []) await tx.record.create({ data: { organisationId, ref: r.id, ...recordData(r) } })
+      for (const r of body.records?.create ?? []) uploadKeys[r.id] = (await tx.record.create({ data: { organisationId, ref: r.id, ...recordData(r) }, select: { id: true } })).id
       for (const r of body.records?.update ?? []) {
         const done = await tx.record.updateMany({ where: { organisationId, ref: r.id }, data: recordData(r) })
-        if (done.count === 0) await tx.record.create({ data: { organisationId, ref: r.id, ...recordData(r) } })
+        if (done.count === 0) uploadKeys[r.id] = (await tx.record.create({ data: { organisationId, ref: r.id, ...recordData(r) }, select: { id: true } })).id
       }
       const findingData = (f: z.infer<typeof Finding>) => ({ jobRef: f.jobId, title: f.title, body: f.body, status: f.status, support: f.support, conflict: f.conflict, gap: f.gap, question: f.question, holder: f.holder })
       for (const f of body.findings?.create ?? []) await tx.finding.create({ data: { organisationId, ref: f.id, ...findingData(f) } })
@@ -88,5 +92,5 @@ export const PUT = handle(async (request: Request) => {
     }
     throw error
   }
-  return NextResponse.json({ ok: true, savedAt: new Date().toISOString() })
+  return NextResponse.json({ ok: true, savedAt: new Date().toISOString(), uploadKeys })
 })

@@ -61,7 +61,8 @@ export function confirmedRecord(confirmed: ReadonlySet<string>, renames: Renames
   return confirmed.has(now) ? now : null
 }
 
-export type Confirmed = { jobs: ReadonlySet<string>; records: ReadonlySet<string> }
+// keys: the server-made upload key of each record row a save from this tab created (record number -> key).
+export type Confirmed = { jobs: ReadonlySet<string>; records: ReadonlySet<string>; keys: ReadonlyMap<string, string> }
 
 // 5. An upload error never removes a record: the reply may have been lost after the server stored the file, and a
 //    removal would then delete stored evidence on the next save. The upload stays unconfirmed with its file kept
@@ -72,12 +73,15 @@ export function uploadOutcome(error: unknown): 'stored' | 'unconfirmed' {
   return e?.status === 409 && e.code === 'record_has_file' ? 'stored' : 'unconfirmed'
 }
 
-export function splitUploads<T extends { id: string; jobId: string }>(pending: T[], confirmed: Confirmed, renames: Renames): { ready: (T & { jobRef: string; ref: string })[]; waiting: T[] } {
-  const ready: (T & { jobRef: string; ref: string })[] = [], waiting: T[] = []
+// An upload goes only with its record's server-made key, so it can only fill the row this tab's save created, even
+// if that number is later freed and taken again (UNI-3904).
+export function splitUploads<T extends { id: string; jobId: string }>(pending: T[], confirmed: Confirmed, renames: Renames): { ready: (T & { jobRef: string; ref: string; key: string })[]; waiting: T[] } {
+  const ready: (T & { jobRef: string; ref: string; key: string })[] = [], waiting: T[] = []
   for (const u of pending) {
     const jobRef = confirmedRef(confirmed.jobs, renames, u.jobId)
     const ref = confirmedRecord(confirmed.records, renames, u.id)
-    if (jobRef && ref) ready.push({ ...u, jobRef, ref }); else waiting.push(u)
+    const key = ref ? confirmed.keys.get(ref) : undefined
+    if (jobRef && ref && key) ready.push({ ...u, jobRef, ref, key }); else waiting.push(u)
   }
   return { ready, waiting }
 }

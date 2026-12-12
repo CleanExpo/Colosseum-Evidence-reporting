@@ -54,13 +54,18 @@ export async function workspace(client) {
   return r.data
 }
 
-// The upload route only fills a record row that already exists (UNI-3904), so by default the record is saved first,
-// as the app does. Its answer is ignored: a test may race, share a ref across businesses, or be signed out.
-export async function upload(client, { ref = docRef(), jobRef = 'CL-2025-041', name = 'evidence.png', type = 'image/png', bytes = PNG, kind = 'Photographs', withRecord = true } = {}) {
-  if (withRecord) await client.call('/api/workspace/sync', { method: 'PUT', json: { records: { create: [{ id: ref, jobId: jobRef, name, type: kind, date: '01 Dec 2026', size: '1 KB', status: 'Needs review' }] } } }).catch(() => null)
+// The upload route only fills a record row that already exists, and only the row whose server-made upload key the
+// upload carries (UNI-3904). By default the record is saved first, as the app does, and the key from that save is
+// used. A test that saved the record itself gets the key this client was given, or the newest row in that job.
+const keysByClient = new WeakMap()
+export const rememberKeys = (client, reply) => { const m = keysByClient.get(client) ?? new Map(); for (const [ref, key] of Object.entries(reply?.data?.uploadKeys ?? {})) m.set(ref, key); keysByClient.set(client, m); return reply }
+export async function upload(client, { ref = docRef(), jobRef = 'CL-2025-041', name = 'evidence.png', type = 'image/png', bytes = PNG, kind = 'Photographs', withRecord = true, key } = {}) {
+  if (withRecord) rememberKeys(client, await client.call('/api/workspace/sync', { method: 'PUT', json: { records: { create: [{ id: ref, jobId: jobRef, name, type: kind, date: '01 Dec 2026', size: '1 KB', status: 'Needs review' }] } } }).catch(() => null))
+  if (key === undefined && withRecord) key = keysByClient.get(client)?.get(ref) ?? (await db().query('SELECT id FROM "Record" WHERE ref = $1 AND "jobRef" = $2 ORDER BY "createdAt" DESC LIMIT 1', [ref, jobRef])).rows[0]?.id
   const form = new FormData()
   form.set('file', new File([bytes], name, { type }))
   form.set('ref', ref); form.set('jobRef', jobRef); form.set('type', kind); form.set('date', '01 Dec 2026')
+  if (key !== undefined) form.set('key', key)
   return client.call('/api/files', { method: 'POST', form }).then(r => ({ ...r, ref }))
 }
 

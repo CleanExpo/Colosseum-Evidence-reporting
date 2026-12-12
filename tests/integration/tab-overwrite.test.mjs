@@ -153,7 +153,7 @@ test('a retried upload after a lost reply gets record_has_file and the stored fi
 // creates one, so an upload still in flight cannot bring back a record the person deleted.
 test('an upload for a record that does not exist is refused and creates nothing', async () => {
   const { client, email, j } = await withJob()
-  const r = await upload(client, { ref: 'DOC-960', jobRef: j, withRecord: false })
+  const r = await upload(client, { ref: 'DOC-960', jobRef: j, withRecord: false, key: 'ck-made-up-key-0000000000' })
   assert.equal(r.status, 409, JSON.stringify(r.data))
   assert.equal(r.data?.code, 'record_missing')
   assert.deepEqual(await stored('Record', email, 'DOC-960', 'name'), [])
@@ -161,9 +161,10 @@ test('an upload for a record that does not exist is refused and creates nothing'
 
 test('an upload that lands after the record was deleted does not bring it back', async () => {
   const { client, email, j } = await withJob()
-  assert.equal((await sync(client, { records: { create: [record('DOC-970', j)] } })).status, 200)
+  const made = await sync(client, { records: { create: [record('DOC-970', j)] } })
+  assert.equal(made.status, 200)
   assert.equal((await sync(client, { records: { remove: ['DOC-970'] } })).status, 200)
-  const r = await upload(client, { ref: 'DOC-970', jobRef: j, withRecord: false })
+  const r = await upload(client, { ref: 'DOC-970', jobRef: j, withRecord: false, key: made.data?.uploadKeys?.['DOC-970'] })
   assert.equal(r.status, 409, JSON.stringify(r.data))
   assert.equal(r.data?.code, 'record_missing')
   assert.deepEqual(await stored('Record', email, 'DOC-970', 'name'), [])
@@ -172,9 +173,62 @@ test('an upload that lands after the record was deleted does not bring it back',
 test('an upload naming a different job than its record is refused and the record stays empty', async () => {
   const { client, email, j } = await withJob()
   const other = newJobRef()
-  assert.equal((await sync(client, { jobs: { create: [job(other, 'Other job')] }, records: { create: [record('DOC-980', j)] } })).status, 200)
-  const r = await upload(client, { ref: 'DOC-980', jobRef: other, withRecord: false })
+  const made = await sync(client, { jobs: { create: [job(other, 'Other job')] }, records: { create: [record('DOC-980', j)] } })
+  assert.equal(made.status, 200)
+  const r = await upload(client, { ref: 'DOC-980', jobRef: other, withRecord: false, key: made.data?.uploadKeys?.['DOC-980'] })
   assert.equal(r.status, 409, JSON.stringify(r.data))
   assert.equal(r.data?.code, 'record_mismatch')
   assert.deepEqual(await stored('Record', email, 'DOC-980', 'fileSize'), [null])
+})
+
+// Verdict round 5 (Codex, 2a20783): a fresh tab could create a new record under a number another tab had deleted,
+// and a stale upload holding that number then filled the new record with the old file. A record number is reused;
+// its server-made upload key is not. An upload must carry the key, and only the row with that key is filled.
+test('the save returns a fresh upload key for each record it creates, never the same twice', async () => {
+  const { client, j } = await withJob()
+  const first = await sync(client, { records: { create: [record('DOC-990', j)] } })
+  assert.equal(first.status, 200, JSON.stringify(first.data))
+  const k1 = first.data?.uploadKeys?.['DOC-990']
+  assert.equal(typeof k1, 'string')
+  assert.ok(k1.length >= 20, k1)
+  assert.equal((await sync(client, { records: { remove: ['DOC-990'] } })).status, 200)
+  const again = await sync(client, { records: { create: [record('DOC-990', j)] } })
+  const k2 = again.data?.uploadKeys?.['DOC-990']
+  assert.equal(typeof k2, 'string')
+  assert.notEqual(k1, k2)
+})
+
+test('a stale upload never fills a new record that reused a deleted number', async () => {
+  const { client, email, j } = await withJob()
+  const tabA = await sync(client, { records: { create: [record('DOC-991', j, 'Tab A record')] } })
+  const oldKey = tabA.data?.uploadKeys?.['DOC-991']
+  assert.equal((await sync(client, { records: { remove: ['DOC-991'] } })).status, 200, 'tab B deletes it')
+  const tabC = await sync(client, { records: { create: [record('DOC-991', j, 'Tab C record')] } })
+  assert.equal(tabC.status, 200, 'a fresh tab C creates a new record under the freed number')
+  const stale = await upload(client, { ref: 'DOC-991', jobRef: j, withRecord: false, key: oldKey })
+  assert.equal(stale.status, 409, JSON.stringify(stale.data))
+  assert.equal(stale.data?.code, 'record_missing')
+  assert.deepEqual(await stored('Record', email, 'DOC-991', 'fileSize'), [null], 'tab C record stays empty')
+  assert.deepEqual(await stored('Record', email, 'DOC-991', 'name'), ['Tab C record'])
+  const own = await upload(client, { ref: 'DOC-991', jobRef: j, withRecord: false, key: tabC.data?.uploadKeys?.['DOC-991'] })
+  assert.equal(own.status, 201, 'positive control: tab C own upload with its key fills its record')
+})
+
+test('an upload without a key is refused and fills nothing', async () => {
+  const { client, email, j } = await withJob()
+  assert.equal((await sync(client, { records: { create: [record('DOC-992', j)] } })).status, 200)
+  const r = await upload(client, { ref: 'DOC-992', jobRef: j, withRecord: false })
+  assert.equal(r.status, 422, JSON.stringify(r.data))
+  assert.deepEqual(await stored('Record', email, 'DOC-992', 'fileSize'), [null])
+})
+
+test('an edit that recreates a removed record returns a new key for it', async () => {
+  const { client, j } = await withJob()
+  const made = await sync(client, { records: { create: [record('DOC-993', j)] } })
+  assert.equal((await sync(client, { records: { remove: ['DOC-993'] } })).status, 200)
+  const edited = await sync(client, { records: { update: [record('DOC-993', j, 'Edited')] } })
+  assert.equal(edited.status, 200)
+  const k = edited.data?.uploadKeys?.['DOC-993']
+  assert.equal(typeof k, 'string')
+  assert.notEqual(k, made.data?.uploadKeys?.['DOC-993'])
 })
