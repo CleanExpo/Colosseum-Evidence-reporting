@@ -60,6 +60,10 @@ const CLAIMS = [
   'Clear\u2063ance is confirmed.',
   'Cleara\u0301nce is confirmed.',
   '\u0421learance is confirmed.',
+  // Combining marks (approved round on 65823ac): between two spaces, and inside a word.
+  'The room is safe to \u034f reoccupy.',
+  'This is the final \ufe0f report.',
+  'The work is certi\u034ffied\u00b9.',
 ]
 const PLACES = [
   ['the summary', c => ({ ...ok, executiveSummary: c })],

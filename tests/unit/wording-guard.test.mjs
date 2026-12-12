@@ -118,7 +118,7 @@ test('generated text: neutral prose has no hits', () => {
 
 test('generated text: every banned rule fires', () => {
   const samples = [
-    'This is a professional evidence report.', 'This is the final report.', 'Issued · Revision 2.', 'We stand behind it.',
+    'This is a professional evidence report.', 'This is the final report.', 'Issued - Revision 2.', 'We stand behind it.',
     'It is ready for the insurer.', 'Clearance is given.', 'The room is safe to reoccupy.', 'We certify the work.',
     'A professional PDF is attached.', 'This is the finished report.', 'Issued to client today.', 'It holds up when challenged.',
     'One credit pack covers it.', 'The work is compliant.', 'We guarantee it.', 'This removes bias.',
@@ -137,7 +137,7 @@ test('generated text: text is read as stored, so no layout or punctuation hides 
     'The room is safe to\r\nreoccupy.',
     'The room is safe   to\treoccupy.',
     'The following statement is false: This draft is not a final report.',
-    'This draft is not a final report — that statement is false.',
+    'This draft is not a final report \u2014 that statement is false.',
     'No clearance was documented, and compliance is confirmed.',
     'This draft is not a final report.',
     'Clear\u200bance is confirmed.',
@@ -147,19 +147,34 @@ test('generated text: text is read as stored, so no layout or punctuation hides 
   assert.ok(bannedInGeneratedText(['The room is safe to', 'reoccupy.']).length >= 1, 'a phrase split across two fields')
 })
 
-test('generated text: cleaning never removes a match, and hidden characters are refused', () => {
+test('generated text: hidden, combining and look-alike characters refuse the text', () => {
   for (const bad of [
-    'The remediation is certified¹.',
-    'The room is safe to﻿reoccupy.',
-    'Clear⁣ance is confirmed.',
-    'Clearánce is confirmed.',
-    'Сlearance is confirmed.',
-    // An invisible mark or a letter from another script refuses the text even with no banned word in it.
-    'Two records⁣ were reviewed.',
-    'Two rеcords were reviewed.',
+    'The remediation is certified\u00b9.',
+    'The room is safe to\ufeffreoccupy.',
+    'Clear\u2063ance is confirmed.',
+    'Cleara\u0301nce is confirmed.',
+    '\u0421learance is confirmed.',
+    'The room is safe to \u034f reoccupy.',
+    'This is the final \ufe0f report.',
+    'The work is certi\u034ffied\u00b9.',
+    // Refused even with no banned word in it.
+    'Two records\u2063 were reviewed.',
+    'Two r\u0435cords were reviewed.',
   ]) assert.ok(bannedInGeneratedText([bad]).length >= 1, JSON.stringify(bad))
 })
 
-test('generated text: ordinary Australian English with accents and symbols passes', () => {
-  assert.deepEqual(bannedInGeneratedText(['The café résumé lists 2 m² at 15 °C – see DOC-001.', 'Owner ’s agent']), [])
+// Character allow-list (Phill, 13/12/2026): only listed characters may appear in AI text. Anything else gives the
+// safe template draft (non-blocking, UNI-3937).
+test('generated text: plain text with the listed typographic marks passes', () => {
+  assert.deepEqual(bannedInGeneratedText([
+    'Moisture read 15 % at 20 \u00b0C across 12 m\u00b2 (3 m\u00b3) \u2013 see DOC-001\u2026',
+    '\u201cRaw counts\u201d are the owner\u2019s \u2018as recorded\u2019 figures \u2014 not compared.',
+    'Line one.\nLine two.\r\nTabbed\tvalue; 50/50 split & [note] {x} <y> #3 @ ~ ^ | \\ _ `',
+  ]), [])
+})
+
+test('generated text: any character outside the allow-list refuses, even in neutral text', () => {
+  for (const bad of ['The caf\u00e9 was reviewed.', 'Two\u00a0records were reviewed.', 'Two records \u00b7 reviewed.', 'Reviewed \u2713', 'Owner\u00b9']) {
+    assert.ok(bannedInGeneratedText([bad]).includes('character outside the allowed set'), JSON.stringify(bad))
+  }
 })
