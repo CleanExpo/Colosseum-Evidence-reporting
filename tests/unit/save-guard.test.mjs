@@ -138,3 +138,17 @@ test('an upload waits until both its job and its record are confirmed, then send
   assert.deepEqual(ok.ready.map(u => [u.ref, u.jobRef]), [['DOC-016', 'CL-2026-001']])
   assert.equal(confirmedRecord(new Set(['DOC-016']), r, 'DOC-010'), 'DOC-016')
 })
+
+// Verdict round 3 (Codex, 8b1e741): a lost upload reply removed the record, and the next save deleted the stored file.
+// An upload error never removes a record now. A retry that finds this tab's own record already holding a file
+// means the first upload was stored.
+import { uploadOutcome } from '../../lib/save-guard.ts'
+
+test('a retry that finds the record already holding a file counts as stored', () => {
+  assert.equal(uploadOutcome({ status: 409, code: 'record_has_file' }), 'stored')
+})
+
+test('every other upload error leaves the upload unconfirmed, never removed', () => {
+  for (const e of [new TypeError('Failed to fetch'), { status: 500 }, { status: 409, code: 'id_taken' }, { status: 422, code: 'bad_type' }, { status: 413 }, undefined])
+    assert.equal(uploadOutcome(e), 'unconfirmed', JSON.stringify(e))
+})

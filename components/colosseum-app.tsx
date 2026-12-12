@@ -13,7 +13,7 @@ import { AccountSecurity } from '@/components/account-security'
 import { pathFor, viewFor } from '@/lib/routes'
 import { findingId, idNumber, nextJobId, recordId } from '@/lib/ids'
 import { renumberTakenWithMap, type Held } from '@/lib/renumber'
-import { serialFlusher, addRenames, resolveId, originOf, emptyRenames, confirmedRef, splitUploads, type Confirmed, type Renames } from '@/lib/save-guard'
+import { serialFlusher, addRenames, resolveId, originOf, emptyRenames, confirmedRef, splitUploads, uploadOutcome, type Confirmed, type Renames } from '@/lib/save-guard'
 import MarketingSite from '@/components/marketing-site'
 import { GettingStarted, OnboardingFlow, type ChecklistItem } from '@/components/onboarding'
 import { ColosseumLogo } from '@/components/brand'
@@ -285,7 +285,7 @@ function JobsView({ jobs, records, findings, onCreate, onOpenJob, search, setSea
 }
 
 // ---------- evidence ----------
-function EvidenceView({ job, records, onUpload, search, onOpen, onSwitchJob, live = false }: { live?: boolean; job: Job; records: RecordItem[]; onUpload: (files: FileList | null) => void; search: string; onOpen: (v: RecordItem) => void; onSwitchJob: () => void }) {
+function EvidenceView({ job, records, onUpload, search, onOpen, onSwitchJob, live = false, unconfirmed = 0, onRetry }: { live?: boolean; unconfirmed?: number; onRetry?: () => void; job: Job; records: RecordItem[]; onUpload: (files: FileList | null) => void; search: string; onOpen: (v: RecordItem) => void; onSwitchJob: () => void }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [category, setCategory] = useState('All records')
   const [reviewFilter, setReviewFilter] = useState('All review states')
@@ -293,6 +293,7 @@ function EvidenceView({ job, records, onUpload, search, onOpen, onSwitchJob, liv
   const shown = records.filter(record => (`${record.name} ${record.id} ${record.type}`).toLowerCase().includes(search.toLowerCase()) && (category === 'All records' || record.type === category) && (reviewFilter === 'All review states' || record.status === reviewFilter))
   return <><SectionHeading eyebrow={<JobEyebrow job={job} onSwitch={onSwitchJob} />} title="Evidence library" description="Every record for this job, each one traceable back to the original." action={<><input ref={fileInput} className="sr-only" type="file" multiple accept=".pdf,.doc,.docx,.csv,.xlsx,image/jpeg,image/png" onChange={e => { onUpload(e.target.files); e.currentTarget.value = '' }} /><button className="button-primary" onClick={() => fileInput.current?.click()}><Upload size={15} />Upload records</button></>} />
     <div className={`dropzone ${dragging ? 'is-dragging' : ''}`} onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); onUpload(e.dataTransfer.files) }}><div className="upload-symbol"><CloudUpload size={20} /></div><div><strong>Drop leak reports, readings, lab results or photos here, or <button onClick={() => fileInput.current?.click()}>browse files</button></strong><span>PDF, DOCX, CSV, XLSX, JPG, PNG · Images and PDFs can be previewed</span></div><span className="dropzone-right"><LockKeyhole size={12} /> {live ? 'Saved to your workspace · up to 10 MB each' : 'Files stay in this browser'}</span></div>
+    {unconfirmed > 0 && <div className="analysis-banner" role="status"><CloudUpload size={15} /><span><strong>{unconfirmed} upload{unconfirmed === 1 ? '' : 's'} not confirmed.</strong> The record is kept and its file is held in this tab until the upload is confirmed. Keep this tab open.</span>{onRetry && <button className="button-primary" onClick={onRetry}>Retry upload{unconfirmed === 1 ? '' : 's'}</button>}</div>}
     <div className="toolbar"><div className="filter-tabs" aria-label="Filter records by category">{['All records', ...Array.from(new Set(records.map(record => record.type)))].map(c => <button key={c} className={category === c ? 'selected' : ''} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}</div><label className="filter-select-wrap"><Filter size={14} /><select aria-label="Filter records by review status" value={reviewFilter} onChange={event => setReviewFilter(event.target.value)}><option>All review states</option><option>Reviewed</option><option>Needs review</option></select></label><span className="toolbar-count" aria-live="polite">{shown.length} of {records.length} records</span></div>
     <div className="panel table-panel"><div className="table-head records-table"><span>RECORD</span><span>CATEGORY</span><span>RECORD DATE</span><span>FILE SIZE</span><span>REVIEW</span><span /></div>{shown.map(record => <button key={record.id} className="table-row records-table" onClick={() => onOpen(record)}><span className="record-name"><span className={`file-icon ${record.type === 'Photographs' ? 'image-file' : ''}`}>{record.type === 'Photographs' ? <FileImage size={16} /> : <FileText size={16} />}</span><span><strong>{record.name}</strong><small>{record.id}{record.fileUrl ? ' · preview available' : ''}</small></span></span><span>{record.type}</span><span>{record.date}</span><span>{record.size}</span><span><Badge tone={statusClass(record.status)}>{record.status}</Badge></span><ChevronRight size={15} /></button>)}{shown.length === 0 && <div className="evidence-empty"><Search size={16} /><strong>{records.length ? 'No records match these filters' : 'No records yet'}</strong><span>{records.length ? 'Try another category or review state.' : 'Upload the job’s leak report, readings, lab results and work diaries to start.'}</span></div>}</div></>
 }
@@ -639,16 +640,22 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   }
   // Uploads wait until both their job and their record are confirmed, then go under the confirmed numbers (UNI-3904).
   const pendingUploads = useRef<{ id: string; rec: RecordItem; file: File; jobId: string }[]>([])
+  // Uploads whose reply did not confirm them. The record is never removed for this; the file waits for a retry.
+  const [failedUploads, setFailedUploads] = useState<{ id: string; rec: RecordItem; file: File; jobId: string }[]>([])
+  const retryUploads = () => { pendingUploads.current.push(...failedUploads); setFailedUploads([]); setUploadTick(t => t + 1) }
   const [uploadTick, setUploadTick] = useState(0)
   useEffect(() => {
     if (!live || !pendingUploads.current.length) return
     const { ready, waiting } = splitUploads(pendingUploads.current, accountStore.confirmed, renames)
     pendingUploads.current = waiting
-    ready.forEach(async ({ rec, file, jobRef, ref }) => {
+    ready.forEach(async ({ rec, file, jobRef, ref, id, jobId }) => {
       const form = new FormData(); form.append('file', file); form.append('ref', ref); form.append('jobRef', jobRef); form.append('type', rec.type); form.append('date', rec.date)
       try { const res = await api<{ fileUrl: string }>('/api/files', { method: 'POST', body: form }); update(st => ({ records: st.records.map(r => r.id === ref ? { ...r, fileUrl: res.fileUrl } : r) })) }
-      // The row is this tab's own (it was confirmed before the upload), so removing it cannot touch another tab's record.
-      catch (e) { update(st => ({ records: st.records.filter(r => r.id !== ref) })); toast.error(`${rec.name} wasn’t uploaded`, { description: (e as Error).message }) }
+      catch (e) {
+        if (uploadOutcome(e) === 'stored') { update(st => ({ records: st.records.map(r => r.id === ref ? { ...r, fileUrl: `/api/files/${encodeURIComponent(ref)}` } : r) })); return }
+        setFailedUploads(f => [...f, { id, rec, file, jobId }])
+        toast.error(`${rec.name}: upload not confirmed`, { description: `${(e as Error).message}. The record is kept. Use Retry in the Evidence library.` })
+      }
     })
   }, [live, accountStore.confirmed, renames, uploadTick, update])
   const recordExport = async (mode: 'professional' | 'free'): Promise<boolean> => {
@@ -711,7 +718,7 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   ]
   let content: React.ReactNode
   if (active === 'Jobs') content = <JobsView jobs={jobs} records={records} findings={findings} onOpenJob={job => openJob(job)} onCreate={() => setCreating(true)} search={search} setSearch={setSearch} />
-  else if (active === 'Evidence library') content = <EvidenceView live={live} job={selectedJob} records={jobRecords} onUpload={upload} search={search} onOpen={r => setSelectedRecordId(r.id)} onSwitchJob={switchJob} />
+  else if (active === 'Evidence library') content = <EvidenceView live={live} unconfirmed={failedUploads.length} onRetry={retryUploads} job={selectedJob} records={jobRecords} onUpload={upload} search={search} onOpen={r => setSelectedRecordId(r.id)} onSwitchJob={switchJob} />
   else if (active === 'Timeline') content = <TimelineView job={selectedJob} records={jobRecords} onOpen={r => setSelectedRecordId(r.id)} onSwitchJob={switchJob} />
   else if (active === 'Findings & analysis') content = <FindingsView key={originOf(renames.jobs, selectedJob.id)} resolveFinding={id => resolveId(renames.findings, id)} resolveJob={id => resolveId(renames.jobs, id)} findings={jobFindings} allFindings={findings} setFindings={fn => { update(s => ({ findings: fn(s.findings), jobs: touchJob(selectedJob.id)(s) })); mark('finding') }} records={jobRecords} onOpenRecord={r => setSelectedRecordId(r.id)} job={selectedJob} onEditJob={() => setEditingJob(selectedJob)} onSwitchJob={switchJob} requested={requested} toggleRequested={id => { mark('gap'); update(s => ({ requested: s.requested.includes(id) ? s.requested.filter(x => x !== id) : [...s.requested, id] })) }} />
   else if (active === 'Report builder') content = <ReportView key={originOf(renames.jobs, selectedJob.id)} jobRef={() => jobRefFor(selectedJob.id)} findings={jobFindings} records={jobRecords} onOpenRecord={r => setSelectedRecordId(r.id)} job={selectedJob} profile={profile} credits={credits} addons={addons} reviewed={reviewed[selectedJob.id] ?? []} setReviewed={v => { update(s => ({ reviewed: { ...s.reviewed, [selectedJob.id]: v } })); if (v.length >= REPORT_SECTIONS.length - 1) mark('review') }} onExport={recordExport} onBuyCredits={() => activate('Billing & usage')} onSwitchJob={switchJob} />

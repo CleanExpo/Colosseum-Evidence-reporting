@@ -72,13 +72,26 @@ test('a 409 renumbers records this tab never saved and remembers where they went
   assert.match(src, /setConfirmed\(\{ jobs: new Set\(now\.jobs\.map\(j => j\.id\)\), records: new Set\(now\.records\.map\(r => r\.id\)\) \}\)/)
 })
 
-test('an upload names only its confirmed record number, and a failed upload removes only that row', () => {
-  assert.match(uploads, /ready\.forEach\(async \(\{ rec, file, jobRef, ref \}\)/)
+test('an upload names only its confirmed record number', () => {
+  assert.match(uploads, /ready\.forEach\(async \(\{ rec, file, jobRef, ref[,} ]/)
   assert.match(uploads, /form\.append\('ref', ref\)/)
   assert.doesNotMatch(uploads, /form\.append\('ref', rec\.id\)/)
-  assert.match(uploads, /records: st\.records\.filter\(r => r\.id !== ref\)/)
 })
 
 test('an open record follows its record after a renumber', () => {
   assert.match(src, /records\.find\(r => r\.id === resolveId\(renames\.records, selectedRecordId\)\)/)
+})
+
+// Verdict round 3 (Codex, 8b1e741): a lost upload reply must never delete the record or its stored file.
+const uploadsNow = src.slice(src.indexOf('const pendingUploads = useRef'), src.indexOf('const recordExport = '))
+
+test('an upload error never removes the record', () => {
+  assert.doesNotMatch(uploadsNow, /records: st\.records\.filter\(/, 'no upload path may drop a record')
+  assert.match(uploadsNow, /uploadOutcome\(e\) === 'stored'/)
+})
+
+test('an unconfirmed upload keeps its file for a retry, and the evidence screen offers the retry', () => {
+  assert.match(uploadsNow, /setFailedUploads\(/)
+  assert.match(src, /pendingUploads\.current\.push\(\.\.\.failedUploads\)/)
+  assert.match(src, /<EvidenceView[^>]*unconfirmed=\{failedUploads\.length\}[^>]*onRetry=\{retryUploads\}/)
 })

@@ -62,6 +62,15 @@ export function confirmedRecord(confirmed: ReadonlySet<string>, renames: Renames
 
 export type Confirmed = { jobs: ReadonlySet<string>; records: ReadonlySet<string> }
 
+// 5. An upload error never removes a record: the reply may have been lost after the server stored the file, and a
+//    removal would then delete stored evidence on the next save. The upload stays unconfirmed with its file kept
+//    for a retry. A retry answered with record_has_file means this tab's own confirmed record already holds a
+//    file, so the first upload was stored (the upload route never lets a second file replace it).
+export function uploadOutcome(error: unknown): 'stored' | 'unconfirmed' {
+  const e = error as { status?: number; code?: string } | undefined
+  return e?.status === 409 && e.code === 'record_has_file' ? 'stored' : 'unconfirmed'
+}
+
 export function splitUploads<T extends { id: string; jobId: string }>(pending: T[], confirmed: Confirmed, renames: Renames): { ready: (T & { jobRef: string; ref: string })[]; waiting: T[] } {
   const ready: (T & { jobRef: string; ref: string })[] = [], waiting: T[] = []
   for (const u of pending) {

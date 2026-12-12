@@ -133,3 +133,18 @@ test('the old records upsert list is refused with 422, so a stale tab never drop
   const r = await sync(client, { records: { upsert: [record('DOC-940', j)] } })
   assert.equal(r.status, 422, JSON.stringify(r.data))
 })
+
+// Verdict round 3 (Codex, 8b1e741): when an upload's reply is lost, the browser retries. The retry must not replace or
+// lose the stored file; it gets record_has_file, which the browser reads as "already stored".
+test('a retried upload after a lost reply gets record_has_file and the stored file stays byte for byte', async () => {
+  const { client, email, j } = await withJob()
+  assert.equal((await sync(client, { records: { create: [record('DOC-950', j)] } })).status, 200)
+  assert.equal((await upload(client, { ref: 'DOC-950', jobRef: j })).status, 201)
+  const retry = await upload(client, { ref: 'DOC-950', jobRef: j, bytes: Buffer.concat([PNG, Buffer.from([0])]) })
+  assert.equal(retry.status, 409, JSON.stringify(retry.data))
+  assert.equal(retry.data?.code, 'record_has_file')
+  const down = await client.call('/api/files/DOC-950')
+  assert.equal(down.status, 200)
+  assert.deepEqual(Buffer.from(down.buf), PNG)
+  assert.equal((await stored('Record', email, 'DOC-950', 'fileSize'))[0], PNG.length)
+})
