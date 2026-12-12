@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react'
 import { ColosseumLogo } from '@/components/brand'
 import { samplingPhases, samplingSeries, type Finding, type Job, type Profile, type RecordItem } from '@/lib/demo-data'
-import { refId, type ReportDraft } from '@/lib/report-draft'
+import { refId, GAPS_SECTION_TITLE, type ReportDraft } from '@/lib/report-draft'
 import { NEUTRAL_REPORT_LINE } from '@/lib/copy'
 
 export type DocEvent = { record: RecordItem; date: string; time: string; title: string; text: string; tag: string; undated: boolean }
@@ -213,7 +213,7 @@ export function ReportDocument(p: Props) {
 
     {/* ---------- 8–11 ---------- */}
     <Page>
-      <H no={n(8)}>Information gaps and next steps</H>
+      <H no={n(8)}>{GAPS_SECTION_TITLE}</H>
       <p className="rd-p">Each item is a record or confirmation that is not in the material received. Questions are neutral and do not presume an answer.</p>
       <table className="rd-table gaps">
         <thead><tr><th>#</th><th>Action or question</th><th>Likely record holder</th><th>Priority</th><th>Refs</th></tr></thead>

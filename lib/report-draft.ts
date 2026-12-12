@@ -23,6 +23,10 @@ export type DraftRequest = {
   organisation?: string
 }
 
+// The printed report's gaps section. The summary refers to it by this title, never by a number: the report
+// renumbers its sections when a job has no sampling records (UNI-3911).
+export const GAPS_SECTION_TITLE = 'Information gaps and next steps'
+
 export const refId = (reference: string) => reference.split(' · ')[0].trim()
 
 const stamp = () => new Date().toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -53,7 +57,7 @@ export function templateDraft(req: DraftRequest): ReportDraft {
     ? `${findings.length} finding${findings.length === 1 ? ' has' : 's have'} been recorded against the source material. ${verified} ${verified === 1 ? 'is' : 'are'} verified against source, and ${conflicts} ${conflicts === 1 ? 'has' : 'have'} at least one record that cuts against ${conflicts === 1 ? 'it' : 'them'}. Each finding below lists the records that support it and the records that do not.`
     : 'No findings have been recorded against the source material yet.'
   const p3 = gaps.length
-    ? `${gaps.length} information gap${gaps.length === 1 ? ' remains' : 's remain'} open. Section 8 sets out the question that would close each gap and who is likely to hold the record.${undated ? ` ${undated} record${undated === 1 ? ' has' : 's have'} no date and ${undated === 1 ? 'is' : 'are'} not placed on the chronology.` : ''}`
+    ? `${gaps.length} information gap${gaps.length === 1 ? ' remains' : 's remain'} open. The “${GAPS_SECTION_TITLE}” section sets out the question that would close each gap and who is likely to hold the record.${undated ? ` ${undated} record${undated === 1 ? ' has' : 's have'} no date and ${undated === 1 ? 'is' : 'are'} not placed on the chronology.` : ''}`
     : 'No information gaps are currently recorded.'
 
   const keyObservations: DraftObservation[] = findings.slice(0, 6).map(f => ({ text: `${f.title}. ${f.status === 'Verified against source' ? 'Verified against the source record.' : `Status: ${f.status.toLowerCase()}.`}${f.conflict.length ? ' At least one record cuts against this.' : ''}`, refs: f.support.map(refId) }))
