@@ -25,6 +25,10 @@ model Organisation {
   requested        String[] @default([])
   reviewed         Json     @default("{}")
   selectedJobRef   String?
+  // The last job, record and finding number the server issued (UNI-3904). They only go up, so no number is issued twice.
+  jobSeq           BigInt   @default(0)
+  recordSeq        BigInt   @default(0)
+  findingSeq       BigInt   @default(0)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

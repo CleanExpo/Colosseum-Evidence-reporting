@@ -12,14 +12,12 @@ test('saves go through the one-at-a-time flusher', () => {
   assert.match(hook, /contentOf\(latest\.current\)/, 'a save must read the latest state, not a snapshot passed in')
 })
 
-test('a 409 decides what is saved from what this tab really saved', () => {
-  assert.match(hook, /new Set\(synced\.current\.jobs\.map/)
-  assert.match(hook, /new Set\(synced\.current\.findings\.map/)
-  assert.doesNotMatch(hook, /new Set\(prev\.(jobs|findings)\.map/)
-})
-
-test('the store and its renumbering record change in one update', () => {
-  assert.match(hook, /renames: addRenames\(st\.renames, out\.jobs, out\.findings, out\.records\)/)
+// Verdict round 6 (Codex, d834ac4): every holder of a number had to follow a renumbering, and each round found one
+// more that did not. New numbers now come from the server before anything holds them, so nothing is renumbered.
+test('a 409 never renumbers anything: the save shows an error instead', () => {
+  assert.doesNotMatch(src, /renumberTakenWithMap\(/)
+  assert.doesNotMatch(src, /addRenames\(/)
+  assert.match(hook, /code === 'id_taken'\) \{ setSaveState\('error'\);/)
 })
 
 test('the open job editor saves onto the renumbered job', () => {
@@ -48,8 +46,8 @@ test('an AI draft names only a confirmed job number and keeps its screen through
 })
 
 test('the open finding editor saves onto the renumbered finding and keeps its draft', () => {
-  assert.match(src, /<FindingsView key=\{originOf\(renames\.jobs, selectedJob\.id\)\} resolveFinding=\{id => resolveId\(renames\.findings, id\)\} resolveJob=\{id => resolveId\(renames\.jobs, id\)\}/)
-  assert.match(src, /id: editingFinding \? resolveFinding\(draft\.id\) : draft\.id, jobId: resolveJob\(draft\.jobId\)/)
+  assert.match(src, /<FindingsView key=\{originOf\(renames\.jobs, selectedJob\.id\)\} issueFindingId=\{live \? async \(\) => \(await reserveIds\('finding', 1\)\)\[0\] : undefined\} resolveFinding=\{id => resolveId\(renames\.findings, id\)\} resolveJob=\{id => resolveId\(renames\.jobs, id\)\}/)
+  assert.match(src, /jobId: resolveJob\(draft\.jobId\)/)
 })
 
 // Verdict round 2 (Codex, 7877612): records were still upserted and an upload could fill or remove another tab's row.
@@ -66,9 +64,7 @@ test('a record waiting for its file is still saved, so the save (not the upload)
   assert.match(content, /records: s\.records\.map\(\(\{ fileUrl, \.\.\.r \}\) => r\)/)
 })
 
-test('a 409 renumbers records this tab never saved and remembers where they went', () => {
-  assert.match(src, /records: new Set\(synced\.current\.records\.map/)
-  assert.match(src, /addRenames\(st\.renames, out\.jobs, out\.findings, out\.records\)/)
+test('only a save from this tab confirms a record number', () => {
   assert.match(src, /setConfirmed\(c => \(\{ jobs: new Set\(now\.jobs\.map\(j => j\.id\)\), records: new Set\(now\.records\.map\(r => r\.id\)\), keys: /)
 })
 
@@ -97,13 +93,17 @@ test('an unconfirmed upload keeps its file for a retry, and the evidence screen 
 })
 
 // Verdict round 4 (Codex, b9757ae): numbers are never reused, and a delete cancels the record's upload.
-test('new records take numbers from the tab high-water mark', () => {
-  assert.match(src, /nextRecordIds\(accountStore\.recordHigh\.current, /)
-  assert.doesNotMatch(src, /let n = Math\.max\(0, \.\.\.records\.map/)
+test('new records take numbers the server issued before the records exist', () => {
+  assert.match(src, /ids = live \? await reserveIds\('record', list\.length\) : nextRecordIds\(0, records, list\.length\)\.ids/)
+  assert.match(src, /\(\{ id: ids\[i\], jobId: selectedJob\.id,/)
+  assert.doesNotMatch(src, /recordHigh/)
 })
 
-test('a 409 renumber starts above the tab high-water mark', () => {
-  assert.match(src, /renumberTakenWithMap\(st\.store, saved, held, \{ records: recordHigh\.current \}\)/)
+test('new jobs and findings take numbers the server issued before anything holds them', () => {
+  assert.match(src, /onCreate=\{async draft => \{ let j = draft; if \(live\) \{ try \{ j = \{ \.\.\.draft, id: \(await reserveIds\('job', 1\)\)\[0\] \}/)
+  assert.match(src, /if \(!editingFinding && issueFindingId\) \{ try \{ id = await issueFindingId\(\) \}/)
+  assert.match(src, /issueFindingId=\{live \? async \(\) => \(await reserveIds\('finding', 1\)\)\[0\] : undefined\}/)
+  assert.match(src, /'\/api\/workspace\/ids', \{ method: 'POST', body: JSON\.stringify\(\{ kind, count \}\) \}/)
 })
 
 test('deleting a record cancels its queued and failed uploads', () => {

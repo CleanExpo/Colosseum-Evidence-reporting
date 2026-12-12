@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serialFlusher, addRenames, resolveId, originOf, emptyRenames } from '../../lib/save-guard.ts'
-import { renumberTakenWithMap } from '../../lib/renumber.ts'
+import { confirmedRef, splitUploads } from '../../lib/save-guard.ts'
 
 const tick = () => new Promise(r => setTimeout(r, 0))
 
@@ -63,18 +63,6 @@ test('two renumberings in a row still resolve the first number to the last', () 
   assert.equal(originOf(r.findings, 'F-09'), 'F-07', 'a screen keyed by the first number must not reset')
 })
 
-test('renumbering reports which numbers changed', () => {
-  const s = { jobs: [{ id: 'CL-2026-004' }], records: [], findings: [{ id: 'F-07', jobId: 'CL-2026-004' }], selectedJobId: 'CL-2026-004', reviewed: {}, requested: [] }
-  const out = renumberTakenWithMap(s, { jobs: new Set(), findings: new Set() }, { jobs: ['CL-2026-004'], findings: ['F-07'] })
-  assert.deepEqual(out.jobs, { 'CL-2026-004': 'CL-2026-005' })
-  assert.deepEqual(out.findings, { 'F-07': 'F-08' })
-  assert.equal(out.store.findings[0].jobId, 'CL-2026-005')
-})
-
-// Verdict round (Codex, 74a2055): a request other than the save named a job the server had not confirmed for this
-// tab, so an upload could land on another tab's job with the same number. Upload, export and AI draft now ask first.
-import { confirmedRef, splitUploads } from '../../lib/save-guard.ts'
-
 test('a job this tab has not saved yet has no confirmed number', () => {
   const r = emptyRenames()
   assert.equal(confirmedRef(new Set(['CL-2026-001']), r, 'CL-2026-004'), null)
@@ -102,25 +90,6 @@ test('an upload waits until its job is confirmed, then goes to the renumbered jo
 // Verdict round 2 (Codex, 7877612): records had no create-only rule, so a second tab's new record could take over a
 // record another tab saved. Records now renumber on 409 like jobs and findings, and uploads wait for their record.
 import { confirmedRecord } from '../../lib/save-guard.ts'
-
-test('a taken new record is renumbered above every held number, and findings that cite it follow', () => {
-  const s = { jobs: [{ id: 'CL-2026-001' }], selectedJobId: 'CL-2026-001', reviewed: {}, requested: [],
-    records: [{ id: 'DOC-010', jobId: 'CL-2026-001' }, { id: 'DOC-011', jobId: 'CL-2026-001' }],
-    findings: [{ id: 'F-01', jobId: 'CL-2026-001', support: ['DOC-010 · page 2', 'DOC-011'], conflict: ['DOC-010'] }] }
-  const saved = { jobs: new Set(['CL-2026-001']), findings: new Set(['F-01']), records: new Set(['DOC-011']) }
-  const out = renumberTakenWithMap(s, saved, { jobs: ['CL-2026-001'], findings: ['F-01'], records: ['DOC-010', 'DOC-011', 'DOC-015'] })
-  assert.deepEqual(out.records, { 'DOC-010': 'DOC-016' })
-  assert.deepEqual(out.store.records.map(r => r.id), ['DOC-016', 'DOC-011'], 'a record this tab saved keeps its number')
-  assert.deepEqual(out.store.findings[0].support, ['DOC-016 · page 2', 'DOC-011'])
-  assert.deepEqual(out.store.findings[0].conflict, ['DOC-016'])
-})
-
-test('a held list without records leaves records alone (older server answer)', () => {
-  const s = { jobs: [], selectedJobId: '', reviewed: {}, requested: [], records: [{ id: 'DOC-010', jobId: 'CL-2026-001' }], findings: [] }
-  const out = renumberTakenWithMap(s, { jobs: new Set(), findings: new Set(), records: new Set() }, { jobs: [], findings: [] })
-  assert.equal(out.store, s)
-  assert.deepEqual(out.records, {})
-})
 
 test('record renames chain and resolve like job renames', () => {
   let r = addRenames(emptyRenames(), {}, {}, { 'DOC-010': 'DOC-016' })
@@ -162,12 +131,6 @@ test('new record numbers continue above every number this tab has used, even aft
   assert.deepEqual(nextRecordIds(12, [{ id: 'DOC-010' }], 2), { ids: ['DOC-013', 'DOC-014'], high: 14 })
   assert.deepEqual(nextRecordIds(20, [{ id: 'DOC-005' }], 1), { ids: ['DOC-021'], high: 21 }, 'DOC-006 to DOC-020 were used and deleted')
   assert.deepEqual(nextRecordIds(0, [{ id: 'DOC-007' }], 1), { ids: ['DOC-008'], high: 8 })
-})
-
-test('a 409 renumbers a record above every number this tab has used, not only above what is held', () => {
-  const s = { jobs: [], selectedJobId: '', reviewed: {}, requested: [], records: [{ id: 'DOC-010', jobId: 'CL-2026-001' }], findings: [] }
-  const out = renumberTakenWithMap(s, { jobs: new Set(), findings: new Set(), records: new Set() }, { jobs: [], findings: [], records: ['DOC-010'] }, { records: 30 })
-  assert.deepEqual(out.records, { 'DOC-010': 'DOC-031' })
 })
 
 test('deleting a record cancels its queued or failed upload, following renumbers', () => {
