@@ -3,7 +3,7 @@
 import { sanitiseDraft, templateDraft, type DraftRequest, type ReportDraft } from '@/lib/report-draft'
 import { log } from '@/lib/server/log'
 import { idLikeTokens } from '@/lib/ids'
-import { findHits } from '@/lib/wording-guard.mjs'
+import { findHitsInGeneratedText } from '@/lib/wording-guard.mjs'
 import { createAnthropicProvider } from './anthropic'
 import { createOpenAiProvider } from './openai'
 import { AiFailure, DRAFT_INSTRUCTIONS, DraftOutputSchema, type DraftProvider, type DraftUsage } from './provider'
@@ -49,10 +49,11 @@ export function unknownIdentifiers(draft: Pick<ReportDraft, 'executiveSummary' |
 }
 
 // The AI prose must follow the neutral-report wording rules (UNI-3900, PM-39), checked with the same rules as the
-// copy scan (lib/wording-guard.mjs). Returns every banned phrase found; any hit sends the user to the template draft.
+// copy scan (lib/wording-guard.mjs), in the strict form for generated text: a negation excuses nothing, only a whole
+// fixed disclaimer sentence is allowed. Returns every banned phrase found; any hit sends the user to the template draft.
 export function bannedWordingIn(draft: Pick<ReportDraft, 'executiveSummary' | 'keyObservations' | 'nextSteps'>): string[] {
   const prose = [draft.executiveSummary, ...draft.keyObservations.map(o => o.text), ...draft.nextSteps.flatMap(s => [s.action, s.holder])].join('\n')
-  return findHits(prose, 'ai-draft')
+  return findHitsInGeneratedText(prose, 'ai-draft')
 }
 
 export async function draftReport(body: DraftRequest, config: AiConfig, fetchImpl?: typeof fetch): Promise<DraftOutcome> {

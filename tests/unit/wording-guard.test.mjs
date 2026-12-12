@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ALLOWED_SEGMENTS, findHits } from '../../lib/wording-guard.mjs'
+import { ALLOWED_SEGMENTS, BANNED, findHits, findHitsInGeneratedText } from '../../lib/wording-guard.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const DIRS = ['app', 'components', 'lib']
@@ -108,4 +108,45 @@ test('every allowed segment still exists in the copy it excuses', () => {
   for (const [f, t] of ALLOWED_SEGMENTS) {
     assert.ok(readFileSync(join(ROOT, f), 'utf8').includes(t), `stale allowed segment: ${f}: ${t}`)
   }
+})
+
+// Generated text (UNI-3900): only a whole fixed disclaimer sentence may name a banned word.
+test('generated text: a whole disclaimer sentence is allowed', () => {
+  for (const ok of [
+    'This draft is not a final report.',
+    'This draft cannot be considered a final report.',
+    'The report can’t be considered a final report.',
+    'This draft is not a clearance and not a final report.',
+    'This report is not a health, clearance or compliance finding.',
+    'This review is never a final report, nor a certification.',
+    'Two records were reviewed. This draft is not a final report.',
+  ]) assert.deepEqual(findHitsInGeneratedText(ok), [], ok)
+})
+
+test('generated text: a negation excuses nothing outside a whole disclaimer sentence', () => {
+  for (const bad of [
+    'No clearance was documented, and compliance is confirmed.',
+    'No clearance was given.',
+    'This draft is not a final report and compliance is confirmed.',
+    'This draft is not a final report, so clearance is given.',
+    'This draft is not a final report or a clearance, but the room is safe to reoccupy.',
+    'Note that this draft is not a final report.',
+    'This draft is not a final report. Clearance is given.',
+    // A plain 'and' does not carry the negation on: only 'and not', 'or' and 'nor' do.
+    'This draft is not a clearance and a certification.',
+  ]) assert.equal(findHitsInGeneratedText(bad).length >= 1, true, bad)
+})
+
+test('generated text: every banned rule fires', () => {
+  const samples = [
+    'This is a professional evidence report.', 'This is the final report.', 'Issued · Revision 2.', 'We stand behind it.',
+    'It is ready for the insurer.', 'Clearance is given.', 'The room is safe to reoccupy.', 'We certify the work.',
+    'A professional PDF is attached.', 'This is the finished report.', 'Issued to client today.', 'It holds up when challenged.',
+    'One credit pack covers it.', 'The work is compliant.', 'We guarantee it.', 'This removes bias.',
+  ]
+  assert.equal(samples.length, BANNED.length, 'one sample per banned rule')
+  BANNED.forEach((re, i) => {
+    assert.ok(re.test(samples[i]), `sample ${i} does not match its own rule ${re.source}`)
+    assert.equal(findHitsInGeneratedText(samples[i]).length, 1, samples[i])
+  })
 })

@@ -40,6 +40,12 @@ const CLAIMS = [
   'No clearance was documented, but the property is safe to reoccupy.',
   'No fee was charged, this final report is attached.',
   'No clearance was documented but the property is safe to reoccupy.',
+  // A negation must never excuse a banned phrase in AI prose: only a whole known disclaimer sentence is allowed (UNI-3900 verdict).
+  'No clearance was documented, and compliance is confirmed.',
+  'No clearance was documented and compliance is confirmed.',
+  'Without a test, clearance is given.',
+  'Not a final report, or so we guarantee.',
+  'There is no mould, compliance is confirmed and clearance is given.',
 ]
 const PLACES = [
   ['the summary', c => ({ ...ok, executiveSummary: c })],
