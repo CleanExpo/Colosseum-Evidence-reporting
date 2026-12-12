@@ -128,6 +128,7 @@ Tenant isolation per route is in promise-inventory.md, list B5. Runtime-tested r
 - `/api/report-draft`
 - `/api/reports/export`
 - `/api/workspace`
+- `/api/workspace/ids`
 - `/api/workspace/sync`
 
 Counts: {"WORKS":60,"MISSING":8,"BROKEN":14,"WRONG-CLAIM":5,"FAKE":9}
