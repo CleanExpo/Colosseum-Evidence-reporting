@@ -26,6 +26,7 @@ function answer(output) {
   body.content[0].text = JSON.stringify(output)
   return async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 }
+const sameStamp = d => ({ ...d, generatedAt: 'x' })
 const quiet = async fn => { const e = console.error; console.error = () => {}; try { return await fn() } finally { console.error = e } }
 
 const CLAIMS = [
@@ -46,6 +47,12 @@ const CLAIMS = [
   'Without a test, clearance is given.',
   'Not a final report, or so we guarantee.',
   'There is no mould, compliance is confirmed and clearance is given.',
+  // Text read differently from how it is stored (UNI-3900 ruled round, gpt-6.3-astra).
+  'Moisture < 15%. Clearance is confirmed. Humidity > 50%.',
+  'The room is safe to\nreoccupy.',
+  'The room is safe to\r\nreoccupy.',
+  'The following statement is false: This draft is not a final report.',
+  'This draft is not a final report \u2014 that statement is false.',
 ]
 const PLACES = [
   ['the summary', c => ({ ...ok, executiveSummary: c })],
@@ -62,6 +69,7 @@ for (const claim of CLAIMS) {
       assert.equal(out.reason, 'banned_wording')
       assert.equal(out.note, AI_WORDING_NOTE)
       assert.equal(out.draft.source, 'template')
+      assert.deepEqual(sameStamp(out.draft), sameStamp(templateDraft(request)))
     })
   }
 }
@@ -73,19 +81,36 @@ test('positive control: neutral AI prose is kept as the AI draft', async () => {
   assert.equal(out.draft.executiveSummary, ok.executiveSummary)
 })
 
-test('positive control: prose that disclaims a clearance in the same clause is kept', async () => {
-  const neutral = { ...ok, executiveSummary: 'This draft is not a clearance and not a final report. Two records were reviewed.' }
-  const out = await quiet(() => draftReport(request, config, answer(neutral)))
-  assert.equal(out.ok, true)
-  assert.deepEqual(bannedWordingIn(out.draft), [])
-})
-
-// A neutral "cannot" disclaimer is kept in every prose field (UNI-3900 discovery).
+// Phill's ruling, 13/12/2026: in AI text a disclaimer that names a banned word is refused too. The user gets the safe
+// template draft; this is non-blocking and tracked as UNI-3937.
 for (const [where, put] of PLACES) {
-  test(`positive control: a "cannot" disclaimer in ${where} is kept as the AI draft`, async () => {
+  test(`a disclaimer naming a banned word in ${where} gives the template draft`, async () => {
     const out = await quiet(() => draftReport(request, config, answer(put('This draft cannot be considered a final report.'))))
-    assert.equal(out.ok, true)
-    assert.equal(out.draft.source, 'ai')
+    assert.equal(out.ok, false)
+    assert.equal(out.reason, 'banned_wording')
+    assert.deepEqual(sameStamp(out.draft), sameStamp(templateDraft(request)))
+  })
+}
+
+// The check reads the full provider answer before sanitiseDraft trims it, so a banned item past a limit is never
+// cut off quietly while the rest is kept as AI (UNI-3900 ruled round).
+const pastTheLimits = [
+  ['a 9th observation', { ...ok, keyObservations: [...Array(8).fill(ok.keyObservations[0]), { text: 'Clearance is confirmed.', refs: [] }] }],
+  ['text after 4000 summary characters', { ...ok, executiveSummary: 'A'.repeat(4000) + ' Clearance is confirmed.' }],
+  ['text after 600 observation characters', { ...ok, keyObservations: [{ text: 'A'.repeat(600) + ' Clearance is confirmed.', refs: ['DOC-001'] }] }],
+  ['an 11th next step', { ...ok, nextSteps: [...Array(10).fill(ok.nextSteps[0]), { ...ok.nextSteps[0], action: 'Clearance is confirmed.' }] }],
+  ['text after 400 action characters', { ...ok, nextSteps: [{ ...ok.nextSteps[0], action: 'A'.repeat(400) + ' Clearance is confirmed.' }] }],
+  // Trimming the summary at 4000 characters joins 'safe to' with the next field: only the trimmed draft carries it.
+  ['a phrase formed only by trimming', { ...ok, executiveSummary: 'A'.repeat(3992) + ' safe to' + ' be checked.', keyObservations: [{ text: 'reoccupy the room.', refs: ['DOC-001'] }] }],
+  ['text after 120 holder characters', { ...ok, nextSteps: [{ ...ok.nextSteps[0], holder: 'A'.repeat(120) + ' Clearance is confirmed.' }] }],
+]
+for (const [where, output] of pastTheLimits) {
+  test(`a banned claim in ${where} gives the whole template draft`, async () => {
+    const out = await quiet(() => draftReport(request, config, answer(output)))
+    assert.equal(out.ok, false)
+    assert.equal(out.reason, 'banned_wording')
+    assert.equal(out.note, AI_WORDING_NOTE)
+    assert.deepEqual(sameStamp(out.draft), sameStamp(templateDraft(request)))
   })
 }
 

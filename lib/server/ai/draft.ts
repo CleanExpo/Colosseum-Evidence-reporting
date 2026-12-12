@@ -3,7 +3,7 @@
 import { sanitiseDraft, templateDraft, type DraftRequest, type ReportDraft } from '@/lib/report-draft'
 import { log } from '@/lib/server/log'
 import { idLikeTokens } from '@/lib/ids'
-import { findHitsInGeneratedText } from '@/lib/wording-guard.mjs'
+import { bannedInGeneratedText } from '@/lib/wording-guard.mjs'
 import { createAnthropicProvider } from './anthropic'
 import { createOpenAiProvider } from './openai'
 import { AiFailure, DRAFT_INSTRUCTIONS, DraftOutputSchema, type DraftProvider, type DraftUsage } from './provider'
@@ -48,12 +48,14 @@ export function unknownIdentifiers(draft: Pick<ReportDraft, 'executiveSummary' |
   return idLikeTokens(prose).filter(id => !held.has(id))
 }
 
-// The AI prose must follow the neutral-report wording rules (UNI-3900, PM-39), checked with the same rules as the
-// copy scan (lib/wording-guard.mjs), in the strict form for generated text: a negation excuses nothing, only a whole
-// fixed disclaimer sentence is allowed. Returns every banned phrase found; any hit sends the user to the template draft.
-export function bannedWordingIn(draft: Pick<ReportDraft, 'executiveSummary' | 'keyObservations' | 'nextSteps'>): string[] {
-  const prose = [draft.executiveSummary, ...draft.keyObservations.map(o => o.text), ...draft.nextSteps.flatMap(s => [s.action, s.holder])].join('\n')
-  return findHitsInGeneratedText(prose, 'ai-draft')
+// The AI prose must follow the neutral-report wording rules (UNI-3900, PM-39), with the same banned phrases as the
+// copy scan (lib/wording-guard.mjs) but no exceptions: any banned phrase anywhere in any prose field is a hit.
+// draftReport checks the FULL provider answer before sanitiseDraft trims it, and the trimmed draft again, so a banned
+// item past a length or count limit is never cut off quietly while the rest is kept as AI. Any hit sends the user to
+// the whole template draft.
+type DraftProse = { executiveSummary: string; keyObservations: { text: string }[]; nextSteps: { action: string; holder: string }[] }
+export function bannedWordingIn(draft: DraftProse): string[] {
+  return bannedInGeneratedText([draft.executiveSummary, ...draft.keyObservations.map(o => o.text), ...draft.nextSteps.flatMap(s => [s.action, s.holder])])
 }
 
 export async function draftReport(body: DraftRequest, config: AiConfig, fetchImpl?: typeof fetch): Promise<DraftOutcome> {
@@ -67,7 +69,7 @@ export async function draftReport(body: DraftRequest, config: AiConfig, fetchImp
     if (!parsed.success) throw new AiFailure('invalid_output')
     const draft: ReportDraft = { ...sanitiseDraft(parsed.data, body), source: 'ai', model: provider.model, generatedAt: stamp() }
     if (unknownIdentifiers(draft, body).length) throw new AiFailure('invalid_output')
-    if (bannedWordingIn(draft).length) {
+    if (bannedWordingIn(parsed.data).length || bannedWordingIn(draft).length) {
       log.warn('AI draft used banned wording, using template', { provider: provider.name, model: provider.model })
       return { ok: false, draft: templateDraft(body), note: AI_WORDING_NOTE, aiUnavailable: true, reason: 'banned_wording' }
     }

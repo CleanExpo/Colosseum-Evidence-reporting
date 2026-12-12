@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ALLOWED_SEGMENTS, BANNED, findHits, findHitsInGeneratedText } from '../../lib/wording-guard.mjs'
+import { ALLOWED_SEGMENTS, BANNED, findHits, bannedInGeneratedText } from '../../lib/wording-guard.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const DIRS = ['app', 'components', 'lib']
@@ -110,31 +110,10 @@ test('every allowed segment still exists in the copy it excuses', () => {
   }
 })
 
-// Generated text (UNI-3900): only a whole fixed disclaimer sentence may name a banned word.
-test('generated text: a whole disclaimer sentence is allowed', () => {
-  for (const ok of [
-    'This draft is not a final report.',
-    'This draft cannot be considered a final report.',
-    'The report can’t be considered a final report.',
-    'This draft is not a clearance and not a final report.',
-    'This report is not a health, clearance or compliance finding.',
-    'This review is never a final report, nor a certification.',
-    'Two records were reviewed. This draft is not a final report.',
-  ]) assert.deepEqual(findHitsInGeneratedText(ok), [], ok)
-})
-
-test('generated text: a negation excuses nothing outside a whole disclaimer sentence', () => {
-  for (const bad of [
-    'No clearance was documented, and compliance is confirmed.',
-    'No clearance was given.',
-    'This draft is not a final report and compliance is confirmed.',
-    'This draft is not a final report, so clearance is given.',
-    'This draft is not a final report or a clearance, but the room is safe to reoccupy.',
-    'Note that this draft is not a final report.',
-    'This draft is not a final report. Clearance is given.',
-    // A plain 'and' does not carry the negation on: only 'and not', 'or' and 'nor' do.
-    'This draft is not a clearance and a certification.',
-  ]) assert.equal(findHitsInGeneratedText(bad).length >= 1, true, bad)
+// Generated text (UNI-3900, Phill's ruling 13/12/2026): no exceptions. Every field is read as one plain-text block
+// with whitespace collapsed; any banned phrase anywhere refuses it. A refused neutral disclaimer is a safe fallback.
+test('generated text: neutral prose has no hits', () => {
+  assert.deepEqual(bannedInGeneratedText(['Two records were reviewed (DOC-001, DOC-002).', 'Moisture < 15% at 9 am; humidity > 50%.', 'Owner']), [])
 })
 
 test('generated text: every banned rule fires', () => {
@@ -147,6 +126,23 @@ test('generated text: every banned rule fires', () => {
   assert.equal(samples.length, BANNED.length, 'one sample per banned rule')
   BANNED.forEach((re, i) => {
     assert.ok(re.test(samples[i]), `sample ${i} does not match its own rule ${re.source}`)
-    assert.equal(findHitsInGeneratedText(samples[i]).length, 1, samples[i])
+    assert.deepEqual(bannedInGeneratedText([samples[i]]), [re.source], samples[i])
   })
+})
+
+test('generated text: text is read as stored, so no layout or punctuation hides a phrase', () => {
+  for (const bad of [
+    'Moisture < 15%. Clearance is confirmed. Humidity > 50%.',
+    'The room is safe to\nreoccupy.',
+    'The room is safe to\r\nreoccupy.',
+    'The room is safe   to\treoccupy.',
+    'The following statement is false: This draft is not a final report.',
+    'This draft is not a final report — that statement is false.',
+    'No clearance was documented, and compliance is confirmed.',
+    'This draft is not a final report.',
+    'Clear\u200bance is confirmed.',
+    '\uff23\uff4c\uff45\uff41\uff52\uff41\uff4e\uff43\uff45 is confirmed.',
+    'Clearance is confirmed.',
+  ]) assert.ok(bannedInGeneratedText([bad]).length >= 1, JSON.stringify(bad))
+  assert.ok(bannedInGeneratedText(['The room is safe to', 'reoccupy.']).length >= 1, 'a phrase split across two fields')
 })
