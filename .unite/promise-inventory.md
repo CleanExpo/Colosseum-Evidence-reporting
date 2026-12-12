@@ -142,6 +142,7 @@ Risks: webhook secret absent returns 503 (route.ts:18); unknown item/session sil
 - /api/account PATCH/POST/DELETE: user.id and user.organisationId (account/route.ts:26-27,39,56-64). Note PATCH renames org for any member, no owner check (requireOwner exists http.ts:59, unused here).
 - /api/account/activity: where organisationId (activity/route.ts:13). Returns ip and user email of org members.
 - /api/workspace GET: loadWorkspace, all queries where organisationId (workspace.ts:26-29).
+- /api/workspace/ids POST: issues new job, record and finding numbers from this organisation's own counters only; the UPDATE is keyed on the signed-in user's organisationId (lib/server/issue-ids.ts). Runtime-tested in tests/integration/ids.test.mjs (UNI-3904).
 - /api/workspace/sync PUT: all deletes/upserts keyed on organisationId (sync/route.ts:41-54, 57). One weakness: a record upsert with `jobRef` for a job in the org is enforced by composite FK (schema.prisma:110), so cross-tenant job ref fails with P2003 (sync/route.ts:69). OK.
 - /api/files POST: organisationId in job lookup and record upsert (files/route.ts:37,42-43).
 - /api/files/[ref] GET: composite key organisationId_ref (files/[ref]/route.ts:10).

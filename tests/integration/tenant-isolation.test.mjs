@@ -57,7 +57,7 @@ test('another business cannot export a job that only I hold', async () => {
   const orgB = await orgIdOf(b.email)
   const ref = newJobRef()
   const job = { id: ref, name: 'Fictional job held by A only', address: '', client: '', incidentDate: '', assigned: '', description: '', status: 'Evidence gathering', updated: 'Just now' }
-  assert.equal((await a.client.call('/api/workspace/sync', { method: 'PUT', json: { jobs: { upsert: [job], remove: [] } } })).status, 200)
+  assert.equal((await a.client.call('/api/workspace/sync', { method: 'PUT', json: { jobs: { create: [job], remove: [] } } })).status, 200)
   const creditsB = await credits(orgB)
   const r = await b.client.call('/api/reports/export', { method: 'POST', json: { jobRef: ref, mode: 'free' } })
   assert.equal(r.status, 404)
@@ -65,4 +65,20 @@ test('another business cannot export a job that only I hold', async () => {
   assert.equal((await workspace(b.client)).store.exports.length, 0)
   assert.equal(await credits(orgB), creditsB)
   assert.equal((await a.client.call('/api/reports/export', { method: 'POST', json: { jobRef: ref, mode: 'free' } })).status, 200)
+})
+
+// Verdict round 5 (UNI-3904): an upload key from another business never fills this business's record.
+import { db as tdb } from './helpers.mjs'
+test('an upload carrying another business key is refused and fills nothing', async () => {
+  const a = await register(), b = await register()
+  const ja = newJobRef(), jb = newJobRef()
+  const rec = (id, jobId) => ({ id, jobId, name: 'Fictional', type: 'Photographs', date: '02 Jan 2026', size: '1 KB', status: 'Needs review' }), job = id => ({ id, name: 'Job', address: '', client: '', incidentDate: '', assigned: '', description: '', status: 'Evidence gathering', updated: 'Just now' })
+  const madeA = await a.client.call('/api/workspace/sync', { method: 'PUT', json: { jobs: { create: [job(ja)] }, records: { create: [rec('DOC-995', ja)] } } })
+  assert.equal(madeA.status, 200, JSON.stringify(madeA.data))
+  assert.equal((await b.client.call('/api/workspace/sync', { method: 'PUT', json: { jobs: { create: [job(jb)] }, records: { create: [rec('DOC-995', jb)] } } })).status, 200)
+  const r = await upload(b.client, { ref: 'DOC-995', jobRef: jb, withRecord: false, key: madeA.data?.uploadKeys?.['DOC-995'] })
+  assert.equal(r.status, 409, JSON.stringify(r.data))
+  assert.equal(r.data?.code, 'record_missing')
+  const rows = (await tdb().query('SELECT "fileSize" AS v FROM "Record" WHERE ref = $1 AND "organisationId" IN ($2, $3)', ['DOC-995', await orgIdOf(a.email), await orgIdOf(b.email)])).rows.map(x => x.v)
+  assert.deepEqual(rows, [null, null])
 })

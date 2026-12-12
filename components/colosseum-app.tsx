@@ -11,7 +11,8 @@ import {
 import { toast } from '@/components/toast'
 import { AccountSecurity } from '@/components/account-security'
 import { pathFor, viewFor } from '@/lib/routes'
-import { findingId, idNumber, nextJobId, recordId } from '@/lib/ids'
+import { findingId, idNumber, nextJobId } from '@/lib/ids'
+import { serialFlusher, resolveId, originOf, emptyRenames, confirmedRef, splitUploads, uploadOutcome, nextRecordIds, dropUploadsFor, type Confirmed, type Renames } from '@/lib/save-guard'
 import MarketingSite from '@/components/marketing-site'
 import { GettingStarted, OnboardingFlow, type ChecklistItem } from '@/components/onboarding'
 import { ColosseumLogo } from '@/components/brand'
@@ -57,7 +58,9 @@ function useStore() {
 export type AccountBootstrap = { user: { id: string; email: string; name: string }; store: Store }
 type SaveState = 'saved' | 'saving' | 'error'
 const contentOf = (s: Store) => ({
-  jobs: s.jobs, records: s.records.filter(r => !r.fileUrl?.startsWith('blob:')).map(({ fileUrl, ...r }) => r), findings: s.findings,
+  // Every record is saved, a record still waiting for its file included (its local file link is never sent). The save
+  // creates the row; the upload may only fill a row this tab created (UNI-3904).
+  jobs: s.jobs, records: s.records.map(({ fileUrl, ...r }) => r), findings: s.findings,
   settings: { selectedJobId: s.selectedJobId, reviewed: s.reviewed, requested: s.requested, onboarded: s.onboarded, checklistHidden: s.checklistHidden, workTypes: s.workTypes, progress: s.progress, state: s.profile.state },
   profile: s.profile,
 })
@@ -67,45 +70,67 @@ function diffSet<T extends { id: string }>(prev: T[], next: T[]) {
   const ids = new Set(next.map(i => i.id))
   return { upsert: next.filter(i => before.get(i.id) !== JSON.stringify(i)), remove: prev.filter(i => !ids.has(i.id)).map(i => i.id) }
 }
+// Jobs, records and findings: new items go in `create`, which the server never lets overwrite a saved row (UNI-3904).
+function ownedSet<T extends { id: string }>(prev: T[], next: T[]) {
+  const { upsert, remove } = diffSet(prev, next)
+  const had = new Set(prev.map(i => i.id))
+  return { create: upsert.filter(i => !had.has(i.id)), update: upsert.filter(i => had.has(i.id)), remove }
+}
+// New job, record and finding numbers come from the server before anything holds them (UNI-3904).
+const reserveIds = async (kind: 'job' | 'record' | 'finding', count: number) => (await api<{ ids: string[] }>('/api/workspace/ids', { method: 'POST', body: JSON.stringify({ kind, count }) })).ids
 async function api<T = Record<string, unknown>>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: init?.body instanceof FormData ? init?.headers : { 'Content-Type': 'application/json', ...init?.headers } })
   const data = await res.json().catch(() => ({}))
   if (res.status === 401) { window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`; throw new Error('Please sign in') }
-  if (!res.ok) throw Object.assign(new Error(data.error ?? 'Request failed'), { status: res.status, code: data.code })
+  if (!res.ok) throw Object.assign(new Error(data.error ?? 'Request failed'), { status: res.status, code: data.code, data })
   return data as T
 }
 function useAccountStore(initial: Store) {
-  const [store, setStore] = useState<Store>(initial)
+  // New numbers are issued by the server, so nothing is renumbered and the rename record stays empty (UNI-3904).
+  const [state, setState] = useState<{ store: Store; renames: Renames }>(() => ({ store: initial, renames: emptyRenames() }))
+  const { store, renames } = state
   const [saveState, setSaveState] = useState<SaveState>('saved')
+  // Jobs and records a save from this tab has stored. Only these numbers may be named by upload, export or AI draft (UNI-3904).
+  const [confirmed, setConfirmed] = useState<Confirmed>(() => ({ jobs: new Set(initial.jobs.map(j => j.id)), records: new Set(initial.records.map(r => r.id)), keys: new Map() }))
   const synced = useRef<Content>(contentOf(initial))
+  const latest = useRef<Store>(initial)
   const timer = useRef<number | undefined>(undefined)
-  const flush = useCallback(async (next: Store) => {
-    const now = contentOf(next); const prev = synced.current
-    const jobs = diffSet(prev.jobs, now.jobs), records = diffSet(prev.records, now.records), findings = diffSet(prev.findings, now.findings)
+  // One save at a time, always from the latest state (UNI-3904).
+  const flush = useMemo(() => serialFlusher(async () => {
+    const now = contentOf(latest.current); const prev = synced.current
+    const jobs = ownedSet(prev.jobs, now.jobs), records = ownedSet(prev.records, now.records), findings = ownedSet(prev.findings, now.findings)
     const settingsChanged = JSON.stringify(prev.settings) !== JSON.stringify(now.settings)
     const profileChanged = JSON.stringify(prev.profile) !== JSON.stringify(now.profile)
-    const any = jobs.upsert.length + jobs.remove.length + records.upsert.length + records.remove.length + findings.upsert.length + findings.remove.length
+    const any = jobs.create.length + jobs.update.length + jobs.remove.length + records.create.length + records.update.length + records.remove.length + findings.create.length + findings.update.length + findings.remove.length
     if (!any && !settingsChanged && !profileChanged) return
     setSaveState('saving')
     try {
       if (profileChanged) await api('/api/account', { method: 'PATCH', body: JSON.stringify(now.profile) })
-      if (any || settingsChanged) await api('/api/workspace/sync', { method: 'PUT', body: JSON.stringify({ jobs, records, findings, settings: settingsChanged ? now.settings : undefined }) })
+      let keys: { [ref: string]: string } = {}
+      if (any || settingsChanged) keys = (await api<{ uploadKeys?: { [ref: string]: string } }>('/api/workspace/sync', { method: 'PUT', body: JSON.stringify({ jobs, records, findings, settings: settingsChanged ? now.settings : undefined }) })).uploadKeys ?? {}
       synced.current = now
+      setConfirmed(c => ({ jobs: new Set(now.jobs.map(j => j.id)), records: new Set(now.records.map(r => r.id)), keys: new Map([...c.keys, ...Object.entries(keys)]) }))
       setSaveState('saved')
-    } catch { setSaveState('error') }
-  }, [])
+    } catch (error) {
+      // The server issued every new number, so a clash means another tab broke that rule. Nothing was written and no
+      // number moves: an open window, a queued upload or a citation still points at the right item (UNI-3904).
+      if ((error as { code?: string }).code === 'id_taken') { setSaveState('error'); toast.error('Changes not saved', { description: 'Another tab saved an item with the same number. Reload the page.' }); return }
+      setSaveState('error')
+    }
+  }), [])
   useEffect(() => {
+    latest.current = store
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => { void flush(store) }, 700)
+    timer.current = window.setTimeout(() => { void flush() }, 700)
     return () => window.clearTimeout(timer.current)
   }, [store, flush])
   useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (JSON.stringify(contentOf(store)) !== JSON.stringify(synced.current)) { void flush(store); e.preventDefault() } }
+    const warn = (e: BeforeUnloadEvent) => { if (JSON.stringify(contentOf(store)) !== JSON.stringify(synced.current)) { void flush(); e.preventDefault() } }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [store, flush])
-  const update = useCallback((patch: Partial<Store> | ((s: Store) => Partial<Store>)) => setStore(s => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) })), [])
-  return { store, update, reset: () => undefined, ready: true, saveState }
+  const update = useCallback((patch: Partial<Store> | ((s: Store) => Partial<Store>)) => setState(st => ({ ...st, store: { ...st.store, ...(typeof patch === 'function' ? patch(st.store) : patch) } })), [])
+  return { store, update, reset: () => undefined, ready: true, saveState, renames, confirmed }
 }
 
 // ---------- helpers ----------
@@ -251,7 +276,7 @@ function JobsView({ jobs, records, findings, onCreate, onOpenJob, search, setSea
 }
 
 // ---------- evidence ----------
-function EvidenceView({ job, records, onUpload, search, onOpen, onSwitchJob, live = false }: { live?: boolean; job: Job; records: RecordItem[]; onUpload: (files: FileList | null) => void; search: string; onOpen: (v: RecordItem) => void; onSwitchJob: () => void }) {
+function EvidenceView({ job, records, onUpload, search, onOpen, onSwitchJob, live = false, unconfirmed = 0, onRetry }: { live?: boolean; unconfirmed?: number; onRetry?: () => void; job: Job; records: RecordItem[]; onUpload: (files: FileList | null) => void; search: string; onOpen: (v: RecordItem) => void; onSwitchJob: () => void }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [category, setCategory] = useState('All records')
   const [reviewFilter, setReviewFilter] = useState('All review states')
@@ -259,6 +284,7 @@ function EvidenceView({ job, records, onUpload, search, onOpen, onSwitchJob, liv
   const shown = records.filter(record => (`${record.name} ${record.id} ${record.type}`).toLowerCase().includes(search.toLowerCase()) && (category === 'All records' || record.type === category) && (reviewFilter === 'All review states' || record.status === reviewFilter))
   return <><SectionHeading eyebrow={<JobEyebrow job={job} onSwitch={onSwitchJob} />} title="Evidence library" description="Every record for this job, each one traceable back to the original." action={<><input ref={fileInput} className="sr-only" type="file" multiple accept=".pdf,.doc,.docx,.csv,.xlsx,image/jpeg,image/png" onChange={e => { onUpload(e.target.files); e.currentTarget.value = '' }} /><button className="button-primary" onClick={() => fileInput.current?.click()}><Upload size={15} />Upload records</button></>} />
     <div className={`dropzone ${dragging ? 'is-dragging' : ''}`} onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); onUpload(e.dataTransfer.files) }}><div className="upload-symbol"><CloudUpload size={20} /></div><div><strong>Drop leak reports, readings, lab results or photos here, or <button onClick={() => fileInput.current?.click()}>browse files</button></strong><span>PDF, DOCX, CSV, XLSX, JPG, PNG · Images and PDFs can be previewed</span></div><span className="dropzone-right"><LockKeyhole size={12} /> {live ? 'Saved to your workspace · up to 10 MB each' : 'Files stay in this browser'}</span></div>
+    {unconfirmed > 0 && <div className="analysis-banner" role="status"><CloudUpload size={15} /><span><strong>{unconfirmed} upload{unconfirmed === 1 ? '' : 's'} not confirmed.</strong> The record is kept and its file is held in this tab until the upload is confirmed. Keep this tab open.</span>{onRetry && <button className="button-primary" onClick={onRetry}>Retry upload{unconfirmed === 1 ? '' : 's'}</button>}</div>}
     <div className="toolbar"><div className="filter-tabs" aria-label="Filter records by category">{['All records', ...Array.from(new Set(records.map(record => record.type)))].map(c => <button key={c} className={category === c ? 'selected' : ''} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}</div><label className="filter-select-wrap"><Filter size={14} /><select aria-label="Filter records by review status" value={reviewFilter} onChange={event => setReviewFilter(event.target.value)}><option>All review states</option><option>Reviewed</option><option>Needs review</option></select></label><span className="toolbar-count" aria-live="polite">{shown.length} of {records.length} records</span></div>
     <div className="panel table-panel"><div className="table-head records-table"><span>RECORD</span><span>CATEGORY</span><span>RECORD DATE</span><span>FILE SIZE</span><span>REVIEW</span><span /></div>{shown.map(record => <button key={record.id} className="table-row records-table" onClick={() => onOpen(record)}><span className="record-name"><span className={`file-icon ${record.type === 'Photographs' ? 'image-file' : ''}`}>{record.type === 'Photographs' ? <FileImage size={16} /> : <FileText size={16} />}</span><span><strong>{record.name}</strong><small>{record.id}{record.fileUrl ? ' · preview available' : ''}</small></span></span><span>{record.type}</span><span>{record.date}</span><span>{record.size}</span><span><Badge tone={statusClass(record.status)}>{record.status}</Badge></span><ChevronRight size={15} /></button>)}{shown.length === 0 && <div className="evidence-empty"><Search size={16} /><strong>{records.length ? 'No records match these filters' : 'No records yet'}</strong><span>{records.length ? 'Try another category or review state.' : 'Upload the job’s leak report, readings, lab results and work diaries to start.'}</span></div>}</div></>
 }
@@ -310,7 +336,7 @@ function NewFinding({ onSave, onCancel, records, initial, jobId, nextId }: { onS
     <div className="finding-edit-grid"><label>Question that would fill the gap<input value={question} onChange={e => setQuestion(e.target.value)} placeholder="What should be requested or confirmed?" /></label><label>Who holds that record<input value={holder} onChange={e => setHolder(e.target.value)} placeholder="e.g. Laboratory, property manager" /></label></div>
     <div className="new-finding-actions"><button className="button-secondary" onClick={onCancel}>Cancel</button><button className="button-primary" disabled={!title.trim()} onClick={() => onSave({ id: initial?.id ?? nextId, jobId, title: title.trim(), body: body.trim() || 'No description entered yet.', status: initial?.status ?? 'Not reviewed', support, conflict, gap: gap.trim(), question: question.trim(), holder: holder.trim() })}>{initial ? <Check size={14} /> : <Plus size={14} />}{initial ? 'Save changes' : 'Add finding'}</button></div></div>
 }
-function FindingsView({ findings, allFindings, setFindings, records, onOpenRecord, job, onEditJob, onSwitchJob, requested, toggleRequested }: { findings: Finding[]; allFindings: Finding[]; setFindings: (f: (all: Finding[]) => Finding[]) => void; records: RecordItem[]; onOpenRecord: (r: RecordItem) => void; job: Job; onEditJob: () => void; onSwitchJob: () => void; requested: string[]; toggleRequested: (id: string) => void }) {
+function FindingsView({ findings, allFindings, setFindings, records, onOpenRecord, job, onEditJob, onSwitchJob, requested, toggleRequested, resolveFinding = id => id, resolveJob = id => id, issueFindingId }: { issueFindingId?: () => Promise<string>; resolveFinding?: (id: string) => string; resolveJob?: (id: string) => string; findings: Finding[]; allFindings: Finding[]; setFindings: (f: (all: Finding[]) => Finding[]) => void; records: RecordItem[]; onOpenRecord: (r: RecordItem) => void; job: Job; onEditJob: () => void; onSwitchJob: () => void; requested: string[]; toggleRequested: (id: string) => void }) {
   const [expanded, setExpanded] = useState<string | null>(findings[0]?.id ?? null)
   const [showNew, setShowNew] = useState(false)
   const [editingFinding, setEditingFinding] = useState<Finding | null>(null)
@@ -323,7 +349,7 @@ function FindingsView({ findings, allFindings, setFindings, records, onOpenRecor
     <div className="analysis-banner"><ShieldCheck size={17} /><span><strong>The judgement stays with you.</strong> Status shows your review activity. It is not a determination about the building or anyone’s health.</span></div>
     <div className="segmented" role="tablist"><button role="tab" aria-selected={tab === 'findings'} className={tab === 'findings' ? 'on' : ''} onClick={() => setTab('findings')}>Findings <span>{findings.length}</span></button><button role="tab" aria-selected={tab === 'gaps'} className={tab === 'gaps' ? 'on' : ''} onClick={() => setTab('gaps')}>Missing evidence <span>{gaps.length}</span></button></div>
     {tab === 'findings' && <>
-      {showNew && <NewFinding key={editingFinding?.id ?? 'new'} jobId={job.id} nextId={nextId} initial={editingFinding ?? undefined} records={records} onSave={item => { setFindings(all => editingFinding ? all.map(existing => existing.id === item.id ? item : existing) : [item, ...all]); setExpanded(item.id); setShowNew(false); setEditingFinding(null) }} onCancel={() => { setShowNew(false); setEditingFinding(null) }} />}
+      {showNew && <NewFinding key={editingFinding?.id ?? 'new'} jobId={job.id} nextId={nextId} initial={editingFinding ?? undefined} records={records} onSave={async draft => { let id = editingFinding ? resolveFinding(draft.id) : draft.id; if (!editingFinding && issueFindingId) { try { id = await issueFindingId() } catch { toast.error('Finding not added', { description: 'Check your connection and try again.' }); return } } const item = { ...draft, id, jobId: resolveJob(draft.jobId) }; setFindings(all => editingFinding ? all.map(existing => existing.id === item.id ? item : existing) : [item, ...all]); setExpanded(item.id); setShowNew(false); setEditingFinding(null) }} onCancel={() => { setShowNew(false); setEditingFinding(null) }} />}
       <div className="findings-toolbar"><span>{findings.length} findings <i>·</i> {findings.filter(f => f.status === 'Verified against source').length} verified against source <i>·</i> {findings.filter(f => f.status === 'Needs clarification').length} need clarification</span><label className="filter-select-wrap"><Filter size={14} /><select aria-label="Filter findings by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option>All statuses</option>{FINDING_STATUSES.map(s => <option key={s}>{s}</option>)}</select></label></div>
       <div className="finding-list">{visibleFindings.map(f => <article className={`finding-card ${expanded === f.id ? 'expanded' : ''}`} key={f.id}><button className="finding-header" onClick={() => setExpanded(expanded === f.id ? null : f.id)}><span className="finding-id">{f.id}</span><span className="finding-title-wrap"><strong>{f.title}</strong><small>{f.body.slice(0, 112)}{f.body.length > 112 ? '…' : ''}</small></span><Badge tone={statusClass(f.status)}>{f.status}</Badge><ChevronDown size={16} className="finding-chevron" /></button>{expanded === f.id && <div className="finding-content"><p className="finding-body">{f.body}</p><div className="evidence-columns"><EvidencePanel title="Supporting records" kind="support" refs={f.support} records={records} onOpen={onOpenRecord} /><EvidencePanel title="Records that cut against it" kind="conflict" refs={f.conflict} records={records} onOpen={onOpenRecord} /></div>{f.gap && <div className="gap-callout"><AlertCircle size={16} /><div><strong>Missing information</strong><p>{f.gap}</p>{f.question && <span>Question to resolve: {f.question}</span>}{f.holder && <span className="gap-holder">Next record holder: {f.holder}</span>}</div></div>}<div className="finding-footer"><span><ShieldCheck size={14} />Review status is set by you</span><button className="button-secondary" onClick={() => { setEditingFinding(f); setShowNew(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Edit finding</button><div><label htmlFor={`status-${f.id}`}>Update status</label><select id={`status-${f.id}`} value={f.status} onChange={e => setFindings(all => all.map(item => item.id === f.id ? { ...item, status: e.target.value } : item))}>{FINDING_STATUSES.map(s => <option key={s}>{s}</option>)}</select></div></div></div>}</article>)}{visibleFindings.length === 0 && <div className="evidence-empty panel"><ShieldCheck size={16} /><strong>{findings.length ? 'No findings with this status' : 'No findings yet'}</strong><span>{findings.length ? 'Pick another status.' : 'Add a finding and link it to the records behind it.'}</span></div>}</div>
     </>}
@@ -332,7 +358,7 @@ function FindingsView({ findings, allFindings, setFindings, records, onOpenRecor
 }
 
 // ---------- report builder ----------
-function ReportView({ findings, records, onOpenRecord, job, profile, credits, addons, reviewed, setReviewed, onExport, onBuyCredits, onSwitchJob }: { findings: Finding[]; records: RecordItem[]; onOpenRecord: (r: RecordItem) => void; job: Job; profile: Profile; credits: number; addons: string[]; reviewed: string[]; setReviewed: (v: string[]) => void; onExport: (mode: 'professional' | 'free') => boolean | Promise<boolean>; onBuyCredits: () => void; onSwitchJob: () => void }) {
+function ReportView({ jobRef = () => job.id, findings, records, onOpenRecord, job, profile, credits, addons, reviewed, setReviewed, onExport, onBuyCredits, onSwitchJob }: { jobRef?: () => string | null; findings: Finding[]; records: RecordItem[]; onOpenRecord: (r: RecordItem) => void; job: Job; profile: Profile; credits: number; addons: string[]; reviewed: string[]; setReviewed: (v: string[]) => void; onExport: (mode: 'professional' | 'free') => boolean | Promise<boolean>; onBuyCredits: () => void; onSwitchJob: () => void }) {
   const [activeSection, setActiveSection] = useState(REPORT_SECTIONS[0])
   const [scope, setScope] = useState('To organise the records received, document the chronology described in those records, and present source-linked observations, conflicts and information gaps for professional review.')
   const [limitations, setLimitations] = useState('This report is limited to the records listed in the source register. Missing dates, measurements, methods and confirmations stay identified as not provided. No independent site determination, clearance decision or health finding is made.')
@@ -346,9 +372,11 @@ function ReportView({ findings, records, onOpenRecord, job, profile, credits, ad
   useEffect(() => { try { const saved = localStorage.getItem(draftKey); if (saved) setDraft(JSON.parse(saved)) } catch { /* ignore */ } }, [draftKey])
   const saveDraft = (d: ReportDraft) => { setDraft(d); try { localStorage.setItem(draftKey, JSON.stringify(d)) } catch { /* ignore */ } }
   const draftWithAi = async () => {
+    const ref = jobRef()
+    if (!ref) { setAiNote('This job is still being saved. Try again in a moment.'); return }
     setAiBusy(true); setAiNote('')
     try {
-      const res = await fetch('/api/report-draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(toDraftRequest(job, records, findings, profile.organization)) })
+      const res = await fetch('/api/report-draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(toDraftRequest({ ...job, id: ref }, records, findings, profile.organization)) })
       const data = await res.json()
       if (data.draft) saveDraft(data.draft)
       setAiNote(data.note ?? (data.draft?.source === 'ai' ? 'Drafted from this job’s records. Read it through and edit anything that isn’t right.' : ''))
@@ -512,12 +540,15 @@ function HelpDrawer({ onClose, onGo, onReplay }: { onClose: () => void; onGo: (v
 }
 
 // ---------- app ----------
+const NO_RENAMES = emptyRenames()
 export default function ColosseumApp({ account }: { account?: AccountBootstrap } = {}) {
   const live = !!account
   const demoStore = useStore()
   const accountStore = useAccountStore(account?.store ?? demoStore.store)
   const { store, update, reset, ready } = live ? accountStore : demoStore
   const saveState: SaveState = live ? accountStore.saveState : 'saved'
+  const renames = live ? accountStore.renames : NO_RENAMES
+  const jobRefFor = (id: string): string | null => live ? confirmedRef(accountStore.confirmed.jobs, renames, id) : id
   const { jobs, records, findings, credits, ledger, exports, addons, profile, selectedJobId, reviewed, requested, onboarded, checklistHidden, workTypes, progress } = store
   const mark = useCallback((key: string) => update(s => s.progress.includes(key) ? {} : { progress: [...s.progress, key] }), [update])
   const [workspaceEntered, setWorkspaceEntered] = useState(live)
@@ -530,7 +561,8 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   const selectedJob = jobs.find(j => j.id === selectedJobId) ?? jobs[0]
   const jobRecords = useMemo(() => records.filter(r => r.jobId === selectedJob?.id), [records, selectedJob])
   const jobFindings = useMemo(() => findings.filter(f => f.jobId === selectedJob?.id), [findings, selectedJob])
-  const selectedRecord = records.find(r => r.id === selectedRecordId) ?? null
+  // An open record follows its record when a 409 renumbers it (UNI-3904).
+  const selectedRecord = selectedRecordId === null ? null : records.find(r => r.id === resolveId(renames.records, selectedRecordId)) ?? null
 
   useEffect(() => { if (typeof window !== 'undefined' && window.location.hash === '#workspace') setWorkspaceEntered(true) }, [])
   useEffect(() => {
@@ -587,24 +619,44 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   const activate = (name: string) => { if (live && name === 'Marketing site') { window.location.href = '/'; return } setActive(name); setMobileNav(false); window.scrollTo({ top: 0 }) }
   const openJob = (job: Job, view = 'Findings & analysis') => { update({ selectedJobId: job.id }); mark('job'); activate(view) }
   const touchJob = (id: string) => (s: Store) => s.jobs.map(j => j.id === id ? { ...j, updated: 'Just now' } : j)
-  const upload = (files: FileList | null) => {
+  const upload = async (files: FileList | null) => {
     if (!files || !selectedJob) return
     const list = Array.from(files)
-    let n = Math.max(0, ...records.map(r => idNumber(r.id)))
-    const added: RecordItem[] = list.map(f => ({ id: recordId(++n), jobId: selectedJob.id, name: f.name, type: f.type.startsWith('image/') ? 'Photographs' : /csv|sheet|excel/.test(f.type) ? 'Moisture readings' : 'Other records', date: todayStamp(), size: f.size > 1024 * 1024 ? `${(f.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1024))} KB`, status: 'Needs review', fileUrl: URL.createObjectURL(f), mime: f.type }))
+    let ids: string[]
+    try { ids = live ? await reserveIds('record', list.length) : nextRecordIds(0, records, list.length).ids }
+    catch { toast.error('Records not added', { description: 'Check your connection and try again.' }); return }
+    const added: RecordItem[] = list.map((f, i) => ({ id: ids[i], jobId: selectedJob.id, name: f.name, type: f.type.startsWith('image/') ? 'Photographs' : /csv|sheet|excel/.test(f.type) ? 'Moisture readings' : 'Other records', date: todayStamp(), size: f.size > 1024 * 1024 ? `${(f.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1024))} KB`, status: 'Needs review', fileUrl: URL.createObjectURL(f), mime: f.type }))
     update(s => ({ records: [...added, ...s.records], jobs: touchJob(selectedJob.id)(s) }))
     mark('upload')
     toast.success(`${list.length} record${list.length === 1 ? '' : 's'} added`, { description: `Saved to ${selectedJob.name}.` })
-    if (live) added.forEach(async (rec, i) => {
-      const form = new FormData(); form.append('file', list[i]); form.append('ref', rec.id); form.append('jobRef', rec.jobId); form.append('type', rec.type); form.append('date', rec.date)
-      try { const res = await api<{ fileUrl: string }>('/api/files', { method: 'POST', body: form }); update(st => ({ records: st.records.map(r => r.id === rec.id ? { ...r, fileUrl: res.fileUrl } : r) })) }
-      catch (e) { update(st => ({ records: st.records.filter(r => r.id !== rec.id) })); toast.error(`${rec.name} wasn’t uploaded`, { description: (e as Error).message }) }
-    })
+    if (live) { pendingUploads.current.push(...added.map((rec, i) => ({ id: rec.id, rec, file: list[i], jobId: rec.jobId }))); setUploadTick(t => t + 1) }
   }
+  // Uploads wait until both their job and their record are confirmed, then go under the confirmed numbers (UNI-3904).
+  const pendingUploads = useRef<{ id: string; rec: RecordItem; file: File; jobId: string }[]>([])
+  // Uploads whose reply did not confirm them. The record is never removed for this; the file waits for a retry.
+  const [failedUploads, setFailedUploads] = useState<{ id: string; rec: RecordItem; file: File; jobId: string }[]>([])
+  const retryUploads = () => { pendingUploads.current.push(...failedUploads); setFailedUploads([]); setUploadTick(t => t + 1) }
+  const [uploadTick, setUploadTick] = useState(0)
+  useEffect(() => {
+    if (!live || !pendingUploads.current.length) return
+    const { ready, waiting } = splitUploads(pendingUploads.current, accountStore.confirmed, renames)
+    pendingUploads.current = waiting
+    ready.forEach(async ({ rec, file, jobRef, ref, key, id, jobId }) => {
+      const form = new FormData(); form.append('file', file); form.append('ref', ref); form.append('jobRef', jobRef); form.append('key', key); form.append('type', rec.type); form.append('date', rec.date)
+      try { const res = await api<{ fileUrl: string }>('/api/files', { method: 'POST', body: form }); update(st => ({ records: st.records.map(r => r.id === ref ? { ...r, fileUrl: res.fileUrl } : r) })) }
+      catch (e) {
+        if (uploadOutcome(e) === 'stored') { update(st => ({ records: st.records.map(r => r.id === ref ? { ...r, fileUrl: `/api/files/${encodeURIComponent(ref)}` } : r) })); return }
+        setFailedUploads(f => [...f, { id, rec, file, jobId }])
+        toast.error(`${rec.name}: upload not confirmed`, { description: `${(e as Error).message}. The record is kept. Use Retry in the Evidence library.` })
+      }
+    })
+  }, [live, accountStore.confirmed, renames, uploadTick, update])
   const recordExport = async (mode: 'professional' | 'free'): Promise<boolean> => {
     if (live) {
+      const jobRef = jobRefFor(selectedJob.id)
+      if (!jobRef) { toast.error('This job is still being saved', { description: 'Try the export again in a moment.' }); return false }
       try {
-        const res = await api<{ billing: Pick<Store, 'credits' | 'ledger' | 'exports' | 'addons'> }>('/api/reports/export', { method: 'POST', body: JSON.stringify({ jobRef: selectedJob.id, mode }) })
+        const res = await api<{ billing: Pick<Store, 'credits' | 'ledger' | 'exports' | 'addons'> }>('/api/reports/export', { method: 'POST', body: JSON.stringify({ jobRef, mode }) })
         update(res.billing); mark('export')
         toast.success(mode === 'professional' ? 'Clean draft ready' : 'Free draft ready', { description: `${mode === 'professional' ? '1 export used. ' : ''}Choose “Save as PDF” in the print window.` })
         return true
@@ -659,10 +711,10 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   ]
   let content: React.ReactNode
   if (active === 'Jobs') content = <JobsView jobs={jobs} records={records} findings={findings} onOpenJob={job => openJob(job)} onCreate={() => setCreating(true)} search={search} setSearch={setSearch} />
-  else if (active === 'Evidence library') content = <EvidenceView live={live} job={selectedJob} records={jobRecords} onUpload={upload} search={search} onOpen={r => setSelectedRecordId(r.id)} onSwitchJob={switchJob} />
+  else if (active === 'Evidence library') content = <EvidenceView live={live} unconfirmed={failedUploads.length} onRetry={retryUploads} job={selectedJob} records={jobRecords} onUpload={upload} search={search} onOpen={r => setSelectedRecordId(r.id)} onSwitchJob={switchJob} />
   else if (active === 'Timeline') content = <TimelineView job={selectedJob} records={jobRecords} onOpen={r => setSelectedRecordId(r.id)} onSwitchJob={switchJob} />
-  else if (active === 'Findings & analysis') content = <FindingsView key={selectedJob.id} findings={jobFindings} allFindings={findings} setFindings={fn => { update(s => ({ findings: fn(s.findings), jobs: touchJob(selectedJob.id)(s) })); mark('finding') }} records={jobRecords} onOpenRecord={r => setSelectedRecordId(r.id)} job={selectedJob} onEditJob={() => setEditingJob(selectedJob)} onSwitchJob={switchJob} requested={requested} toggleRequested={id => { mark('gap'); update(s => ({ requested: s.requested.includes(id) ? s.requested.filter(x => x !== id) : [...s.requested, id] })) }} />
-  else if (active === 'Report builder') content = <ReportView key={selectedJob.id} findings={jobFindings} records={jobRecords} onOpenRecord={r => setSelectedRecordId(r.id)} job={selectedJob} profile={profile} credits={credits} addons={addons} reviewed={reviewed[selectedJob.id] ?? []} setReviewed={v => { update(s => ({ reviewed: { ...s.reviewed, [selectedJob.id]: v } })); if (v.length >= REPORT_SECTIONS.length - 1) mark('review') }} onExport={recordExport} onBuyCredits={() => activate('Billing & usage')} onSwitchJob={switchJob} />
+  else if (active === 'Findings & analysis') content = <FindingsView key={originOf(renames.jobs, selectedJob.id)} issueFindingId={live ? async () => (await reserveIds('finding', 1))[0] : undefined} resolveFinding={id => resolveId(renames.findings, id)} resolveJob={id => resolveId(renames.jobs, id)} findings={jobFindings} allFindings={findings} setFindings={fn => { update(s => ({ findings: fn(s.findings), jobs: touchJob(selectedJob.id)(s) })); mark('finding') }} records={jobRecords} onOpenRecord={r => setSelectedRecordId(r.id)} job={selectedJob} onEditJob={() => setEditingJob(selectedJob)} onSwitchJob={switchJob} requested={requested} toggleRequested={id => { mark('gap'); update(s => ({ requested: s.requested.includes(id) ? s.requested.filter(x => x !== id) : [...s.requested, id] })) }} />
+  else if (active === 'Report builder') content = <ReportView key={originOf(renames.jobs, selectedJob.id)} jobRef={() => jobRefFor(selectedJob.id)} findings={jobFindings} records={jobRecords} onOpenRecord={r => setSelectedRecordId(r.id)} job={selectedJob} profile={profile} credits={credits} addons={addons} reviewed={reviewed[selectedJob.id] ?? []} setReviewed={v => { update(s => ({ reviewed: { ...s.reviewed, [selectedJob.id]: v } })); if (v.length >= REPORT_SECTIONS.length - 1) mark('review') }} onExport={recordExport} onBuyCredits={() => activate('Billing & usage')} onSwitchJob={switchJob} />
   else if (active === 'Reports') content = <ReportsView jobs={jobs} exports={exports} onBuild={job => openJob(job, 'Report builder')} />
   else if (active === 'Billing & usage') content = <BillingView credits={credits} ledger={ledger} addons={addons} onBuy={startCheckout} exports={exports} live={live} onPortal={openPortal} />
   else if (active === 'Settings') content = <SettingsView key={JSON.stringify(profile)} profile={profile} setProfile={p => update({ profile: p })} onReset={() => { reset(); toast.success('Demo workspace reset') }} account={account?.user} onSignOut={signOut} />
@@ -672,9 +724,9 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
     <Sidebar active={active} setActive={activate} collapsed={collapsed} setCollapsed={setCollapsed} jobCount={jobs.length} credits={credits} profile={profile} job={selectedJob} />
     <div className="app-main"><Topbar profile={profile} jobName={selectedJob.name} onNavigate={activate} search={search} setSearch={setSearch} onMenu={() => setMobileNav(!mobileNav)} active={active} onHelp={() => setHelp(true)} onAccount={() => activate('Settings')} searchRef={searchRef} /><main className="page-content" key={active}>{content}<footer className="app-footer"><span>Colosseum <i>·</i> Evidence reports for mould and indoor-air jobs</span><span>Records stay traceable to their source <ShieldCheck size={13} /></span></footer></main></div>
     {mobileNav && <div className="mobile-nav-backdrop" onClick={() => setMobileNav(false)}><div onClick={e => e.stopPropagation()}><Sidebar active={active} setActive={activate} collapsed={false} setCollapsed={setCollapsed} jobCount={jobs.length} credits={credits} profile={profile} job={selectedJob} /></div></div>}
-    {creating && <CreateJobModal newJobId={nextJobId(jobs.map(j => j.id), new Date().getFullYear())} onClose={() => setCreating(false)} onCreate={j => { update(s => ({ jobs: [j, ...s.jobs], selectedJobId: j.id })); mark('job'); setCreating(false); activate('Evidence library'); toast.success(`${j.name} created`, { description: 'Add its records next.' }) }} />}
-    {editingJob && <CreateJobModal initial={editingJob} onClose={() => setEditingJob(null)} onCreate={j => { update(s => ({ jobs: s.jobs.map(item => item.id === j.id ? j : item) })); setEditingJob(null) }} />}
-    {selectedRecord && <RecordModal record={selectedRecord} organization={profile.organization} onClose={() => setSelectedRecordId(null)} onToggleReviewed={() => update(s => ({ records: s.records.map(r => r.id === selectedRecord.id ? { ...r, status: r.status === 'Reviewed' ? 'Needs review' : 'Reviewed' } : r) }))} onDelete={() => { update(s => ({ records: s.records.filter(r => r.id !== selectedRecord.id) })); setSelectedRecordId(null); toast.success(`${selectedRecord.name} removed`) }} />}
+    {creating && <CreateJobModal newJobId={nextJobId(jobs.map(j => j.id), new Date().getFullYear())} onClose={() => setCreating(false)} onCreate={async draft => { let j = draft; if (live) { try { j = { ...draft, id: (await reserveIds('job', 1))[0] } } catch { toast.error('Job not created', { description: 'Check your connection and try again.' }); return } } update(s => ({ jobs: [j, ...s.jobs], selectedJobId: j.id })); mark('job'); setCreating(false); activate('Evidence library'); toast.success(`${j.name} created`, { description: 'Add its records next.' }) }} />}
+    {editingJob && <CreateJobModal initial={editingJob} onClose={() => setEditingJob(null)} onCreate={j => { const id = resolveId(renames.jobs, j.id); update(s => ({ jobs: s.jobs.map(item => item.id === id ? { ...j, id } : item) })); setEditingJob(null) }} />}
+    {selectedRecord && <RecordModal record={selectedRecord} organization={profile.organization} onClose={() => setSelectedRecordId(null)} onToggleReviewed={() => update(s => ({ records: s.records.map(r => r.id === selectedRecord.id ? { ...r, status: r.status === 'Reviewed' ? 'Needs review' : 'Reviewed' } : r) }))} onDelete={() => { pendingUploads.current = dropUploadsFor(pendingUploads.current, renames, selectedRecord.id); setFailedUploads(f => dropUploadsFor(f, renames, selectedRecord.id)); update(s => ({ records: s.records.filter(r => r.id !== selectedRecord.id) })); setSelectedRecordId(null); toast.success(`${selectedRecord.name} removed`) }} />}
     {checkout && <CheckoutModal item={checkout} onClose={() => setCheckout(null)} onConfirm={confirmPurchase} />}
     {help && <HelpDrawer onClose={() => setHelp(false)} onGo={activate} onReplay={() => { setHelp(false); update({ onboarded: false }) }} />}
     {ready && !onboarded && <OnboardingFlow profile={profile} workTypes={workTypes} onSkip={() => update({ onboarded: true })} onFinish={(p, types, start) => { update({ profile: p, workTypes: types, onboarded: true, checklistHidden: false }); if (start === 'new') setCreating(true); else { update({ selectedJobId: initialJobs[0].id }); activate('Overview') } toast.success(`Welcome, ${p.name.split(' ')[0]}`, { description: 'Your workspace is ready.' }) }} />}

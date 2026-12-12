@@ -50,7 +50,8 @@ test('a file just over the size limit is refused even inside the request slack',
 
 test('an upload to a job that does not exist is refused', async () => {
   const { client } = await register()
-  const r = await upload(client, { jobRef: newJobRef() })
+  // A key is required (UNI-3904); a placeholder one lets the request reach the job check this test is about.
+  const r = await upload(client, { jobRef: newJobRef(), key: 'ck-no-such-record-0000000000' })
   assert.equal(r.status, 404)
 })
 

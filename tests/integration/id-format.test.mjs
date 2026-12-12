@@ -14,22 +14,22 @@ const sync = (client, json) => client.call('/api/workspace/sync', { method: 'PUT
 test('positive control: sync accepts well-formed job, record and finding ids', async () => {
   const { client } = await register()
   const j = newJobRef()
-  const r = await sync(client, { jobs: { upsert: [job(j)] }, records: { upsert: [record(docRef(), j)] }, findings: { upsert: [finding('F-91', j)] } })
+  const r = await sync(client, { jobs: { create: [job(j)] }, records: { create: [record(docRef(), j)] }, findings: { create: [finding('F-91', j)] } })
   assert.equal(r.status, 200)
 })
 
 for (const [name, body] of [
-  ['a job id in another format', { jobs: { upsert: [job('JOB-1')] } }],
-  ['a record id with an underscore', { records: { upsert: [record('DOC_999')] } }],
-  ['a record id with another prefix', { records: { upsert: [record('LONGRECORDCODE-999')] } }],
-  ['a record id with a letter suffix', { records: { upsert: [record('DOC-999A')] } }],
-  ['a record pointing at a badly formed job id', { records: { upsert: [record('DOC-901', 'NOPE-1')] } }],
-  ['a finding id in another format', { findings: { upsert: [finding('F_01')] } }],
+  ['a job id in another format', { jobs: { create: [job('JOB-1')] } }],
+  ['a record id with an underscore', { records: { create: [record('DOC_999')] } }],
+  ['a record id with another prefix', { records: { create: [record('LONGRECORDCODE-999')] } }],
+  ['a record id with a letter suffix', { records: { create: [record('DOC-999A')] } }],
+  ['a record pointing at a badly formed job id', { records: { create: [record('DOC-901', 'NOPE-1')] } }],
+  ['a finding id in another format', { findings: { create: [finding('F_01')] } }],
   ['a record removal with a badly formed id', { records: { remove: ['REC-1'] } }],
   ['a job removal with a badly formed id', { jobs: { remove: ['JOB-1'] } }],
   ['a finding removal with a badly formed id', { findings: { remove: ['FINDING-1'] } }],
-  ['a finding citing a badly formed record', { findings: { upsert: [{ ...finding('F-92'), support: ['DOC_999'] }] } }],
-  ['a finding cut against by a badly formed record', { findings: { upsert: [{ ...finding('F-93'), conflict: ['LONGRECORDCODE-999 · note'] }] } }],
+  ['a finding citing a badly formed record', { findings: { create: [{ ...finding('F-92'), support: ['DOC_999'] }] } }],
+  ['a finding cut against by a badly formed record', { findings: { create: [{ ...finding('F-93'), conflict: ['LONGRECORDCODE-999 · note'] }] } }],
   ['a selected job id in another format', { settings: { selectedJobId: 'JOB-1' } }],
   ['a reviewed-sections key in another format', { settings: { reviewed: { 'JOB-1': ['Executive summary'] } } }],
   ['a requested finding id in another format', { settings: { requested: ['F_01'] } }],
@@ -45,7 +45,7 @@ for (const [name, body] of [
 
 test('positive control: well-formed references and settings are accepted', async () => {
   const { client } = await register()
-  const r = await sync(client, { findings: { upsert: [{ ...finding('F-94'), support: ['DOC-015 · Leak report, p. 1'], conflict: ['DOC-016'] }] }, settings: { selectedJobId: 'CL-2025-041', reviewed: { 'CL-2025-041': ['Executive summary'] }, requested: ['F-01'] } })
+  const r = await sync(client, { findings: { create: [{ ...finding('F-94'), support: ['DOC-015 · Leak report, p. 1'], conflict: ['DOC-016'] }] }, settings: { selectedJobId: 'CL-2025-041', reviewed: { 'CL-2025-041': ['Executive summary'] }, requested: ['F-01'] } })
   assert.equal(r.status, 200)
 })
 
@@ -80,7 +80,7 @@ test('uploads to the same new record at the same moment: one wins, the rest get 
 test('uploads at the same moment to a record saved without a file: one wins, the rest get 409', async () => {
   const { client } = await register()
   const ref = docRef()
-  assert.equal((await sync(client, { records: { upsert: [record(ref)] } })).status, 200)
+  assert.equal((await sync(client, { records: { create: [record(ref)] } })).status, 200)
   await race(client, ref)
 })
 
