@@ -13,7 +13,7 @@ import { AccountSecurity } from '@/components/account-security'
 import { pathFor, viewFor } from '@/lib/routes'
 import { findingId, idNumber, nextJobId, recordId } from '@/lib/ids'
 import { renumberTakenWithMap, type Held } from '@/lib/renumber'
-import { serialFlusher, addRenames, resolveId, originOf, emptyRenames, confirmedRef, splitUploads, type Renames } from '@/lib/save-guard'
+import { serialFlusher, addRenames, resolveId, originOf, emptyRenames, confirmedRef, splitUploads, type Confirmed, type Renames } from '@/lib/save-guard'
 import MarketingSite from '@/components/marketing-site'
 import { GettingStarted, OnboardingFlow, type ChecklistItem } from '@/components/onboarding'
 import { ColosseumLogo } from '@/components/brand'
@@ -59,7 +59,9 @@ function useStore() {
 export type AccountBootstrap = { user: { id: string; email: string; name: string }; store: Store }
 type SaveState = 'saved' | 'saving' | 'error'
 const contentOf = (s: Store) => ({
-  jobs: s.jobs, records: s.records.filter(r => !r.fileUrl?.startsWith('blob:')).map(({ fileUrl, ...r }) => r), findings: s.findings,
+  // Every record is saved, a record still waiting for its file included (its local file link is never sent). The save
+  // creates the row; the upload may only fill a row this tab created (UNI-3904).
+  jobs: s.jobs, records: s.records.map(({ fileUrl, ...r }) => r), findings: s.findings,
   settings: { selectedJobId: s.selectedJobId, reviewed: s.reviewed, requested: s.requested, onboarded: s.onboarded, checklistHidden: s.checklistHidden, workTypes: s.workTypes, progress: s.progress, state: s.profile.state },
   profile: s.profile,
 })
@@ -69,7 +71,7 @@ function diffSet<T extends { id: string }>(prev: T[], next: T[]) {
   const ids = new Set(next.map(i => i.id))
   return { upsert: next.filter(i => before.get(i.id) !== JSON.stringify(i)), remove: prev.filter(i => !ids.has(i.id)).map(i => i.id) }
 }
-// Jobs and findings: new items go in `create`, which the server never lets overwrite a saved row (UNI-3904).
+// Jobs, records and findings: new items go in `create`, which the server never lets overwrite a saved row (UNI-3904).
 function ownedSet<T extends { id: string }>(prev: T[], next: T[]) {
   const { upsert, remove } = diffSet(prev, next)
   const had = new Set(prev.map(i => i.id))
@@ -88,36 +90,36 @@ function useAccountStore(initial: Store) {
   const [state, setState] = useState<{ store: Store; renames: Renames }>(() => ({ store: initial, renames: emptyRenames() }))
   const { store, renames } = state
   const [saveState, setSaveState] = useState<SaveState>('saved')
-  // Jobs a save from this tab has stored. Only these numbers may be named by upload, export or AI draft (UNI-3904).
-  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(() => new Set(initial.jobs.map(j => j.id)))
+  // Jobs and records a save from this tab has stored. Only these numbers may be named by upload, export or AI draft (UNI-3904).
+  const [confirmed, setConfirmed] = useState<Confirmed>(() => ({ jobs: new Set(initial.jobs.map(j => j.id)), records: new Set(initial.records.map(r => r.id)) }))
   const synced = useRef<Content>(contentOf(initial))
   const latest = useRef<Store>(initial)
   const timer = useRef<number | undefined>(undefined)
   // One save at a time, always from the latest state (UNI-3904).
   const flush = useMemo(() => serialFlusher(async () => {
     const now = contentOf(latest.current); const prev = synced.current
-    const jobs = ownedSet(prev.jobs, now.jobs), records = diffSet(prev.records, now.records), findings = ownedSet(prev.findings, now.findings)
+    const jobs = ownedSet(prev.jobs, now.jobs), records = ownedSet(prev.records, now.records), findings = ownedSet(prev.findings, now.findings)
     const settingsChanged = JSON.stringify(prev.settings) !== JSON.stringify(now.settings)
     const profileChanged = JSON.stringify(prev.profile) !== JSON.stringify(now.profile)
-    const any = jobs.create.length + jobs.update.length + jobs.remove.length + records.upsert.length + records.remove.length + findings.create.length + findings.update.length + findings.remove.length
+    const any = jobs.create.length + jobs.update.length + jobs.remove.length + records.create.length + records.update.length + records.remove.length + findings.create.length + findings.update.length + findings.remove.length
     if (!any && !settingsChanged && !profileChanged) return
     setSaveState('saving')
     try {
       if (profileChanged) await api('/api/account', { method: 'PATCH', body: JSON.stringify(now.profile) })
       if (any || settingsChanged) await api('/api/workspace/sync', { method: 'PUT', body: JSON.stringify({ jobs, records, findings, settings: settingsChanged ? now.settings : undefined }) })
       synced.current = now
-      setConfirmed(new Set(now.jobs.map(j => j.id)))
+      setConfirmed({ jobs: new Set(now.jobs.map(j => j.id)), records: new Set(now.records.map(r => r.id)) })
       setSaveState('saved')
     } catch (error) {
-      // Another tab saved a job or finding under the same new number. Nothing was written: give this tab's unsaved new
+      // Another tab saved a job, record or finding under the same new number. Nothing was written: give this tab's unsaved new
       // items free numbers and the store change saves them again (UNI-3904).
       const held = (error as { code?: string; data?: { held?: Held } }).code === 'id_taken' ? (error as { data?: { held?: Held } }).data?.held : undefined
       if (held) {
         // Saves never overlap, so synced.current lists exactly what this tab has saved.
-        const saved = { jobs: new Set(synced.current.jobs.map(j => j.id)), findings: new Set(synced.current.findings.map(f => f.id)) }
+        const saved = { jobs: new Set(synced.current.jobs.map(j => j.id)), findings: new Set(synced.current.findings.map(f => f.id)), records: new Set(synced.current.records.map(r => r.id)) }
         setState(st => {
           const out = renumberTakenWithMap(st.store, saved, held)
-          return out.store === st.store ? st : { store: out.store, renames: addRenames(st.renames, out.jobs, out.findings) }
+          return out.store === st.store ? st : { store: out.store, renames: addRenames(st.renames, out.jobs, out.findings, out.records) }
         })
         setSaveState('saving')
         return
@@ -554,7 +556,7 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   const { store, update, reset, ready } = live ? accountStore : demoStore
   const saveState: SaveState = live ? accountStore.saveState : 'saved'
   const renames = live ? accountStore.renames : NO_RENAMES
-  const jobRefFor = (id: string): string | null => live ? confirmedRef(accountStore.confirmed, renames, id) : id
+  const jobRefFor = (id: string): string | null => live ? confirmedRef(accountStore.confirmed.jobs, renames, id) : id
   const { jobs, records, findings, credits, ledger, exports, addons, profile, selectedJobId, reviewed, requested, onboarded, checklistHidden, workTypes, progress } = store
   const mark = useCallback((key: string) => update(s => s.progress.includes(key) ? {} : { progress: [...s.progress, key] }), [update])
   const [workspaceEntered, setWorkspaceEntered] = useState(live)
@@ -567,7 +569,8 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
   const selectedJob = jobs.find(j => j.id === selectedJobId) ?? jobs[0]
   const jobRecords = useMemo(() => records.filter(r => r.jobId === selectedJob?.id), [records, selectedJob])
   const jobFindings = useMemo(() => findings.filter(f => f.jobId === selectedJob?.id), [findings, selectedJob])
-  const selectedRecord = records.find(r => r.id === selectedRecordId) ?? null
+  // An open record follows its record when a 409 renumbers it (UNI-3904).
+  const selectedRecord = selectedRecordId === null ? null : records.find(r => r.id === resolveId(renames.records, selectedRecordId)) ?? null
 
   useEffect(() => { if (typeof window !== 'undefined' && window.location.hash === '#workspace') setWorkspaceEntered(true) }, [])
   useEffect(() => {
@@ -632,19 +635,20 @@ export default function ColosseumApp({ account }: { account?: AccountBootstrap }
     update(s => ({ records: [...added, ...s.records], jobs: touchJob(selectedJob.id)(s) }))
     mark('upload')
     toast.success(`${list.length} record${list.length === 1 ? '' : 's'} added`, { description: `Saved to ${selectedJob.name}.` })
-    if (live) { pendingUploads.current.push(...added.map((rec, i) => ({ rec, file: list[i], jobId: rec.jobId }))); setUploadTick(t => t + 1) }
+    if (live) { pendingUploads.current.push(...added.map((rec, i) => ({ id: rec.id, rec, file: list[i], jobId: rec.jobId }))); setUploadTick(t => t + 1) }
   }
-  // Uploads wait until their job is confirmed, then go under its confirmed number (UNI-3904).
-  const pendingUploads = useRef<{ rec: RecordItem; file: File; jobId: string }[]>([])
+  // Uploads wait until both their job and their record are confirmed, then go under the confirmed numbers (UNI-3904).
+  const pendingUploads = useRef<{ id: string; rec: RecordItem; file: File; jobId: string }[]>([])
   const [uploadTick, setUploadTick] = useState(0)
   useEffect(() => {
     if (!live || !pendingUploads.current.length) return
     const { ready, waiting } = splitUploads(pendingUploads.current, accountStore.confirmed, renames)
     pendingUploads.current = waiting
-    ready.forEach(async ({ rec, file, jobRef }) => {
-      const form = new FormData(); form.append('file', file); form.append('ref', rec.id); form.append('jobRef', jobRef); form.append('type', rec.type); form.append('date', rec.date)
-      try { const res = await api<{ fileUrl: string }>('/api/files', { method: 'POST', body: form }); update(st => ({ records: st.records.map(r => r.id === rec.id ? { ...r, fileUrl: res.fileUrl } : r) })) }
-      catch (e) { update(st => ({ records: st.records.filter(r => r.id !== rec.id) })); toast.error(`${rec.name} wasn’t uploaded`, { description: (e as Error).message }) }
+    ready.forEach(async ({ rec, file, jobRef, ref }) => {
+      const form = new FormData(); form.append('file', file); form.append('ref', ref); form.append('jobRef', jobRef); form.append('type', rec.type); form.append('date', rec.date)
+      try { const res = await api<{ fileUrl: string }>('/api/files', { method: 'POST', body: form }); update(st => ({ records: st.records.map(r => r.id === ref ? { ...r, fileUrl: res.fileUrl } : r) })) }
+      // The row is this tab's own (it was confirmed before the upload), so removing it cannot touch another tab's record.
+      catch (e) { update(st => ({ records: st.records.filter(r => r.id !== ref) })); toast.error(`${rec.name} wasn’t uploaded`, { description: (e as Error).message }) }
     })
   }, [live, accountStore.confirmed, renames, uploadTick, update])
   const recordExport = async (mode: 'professional' | 'free'): Promise<boolean> => {

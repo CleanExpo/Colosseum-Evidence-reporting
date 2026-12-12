@@ -19,7 +19,7 @@ test('a 409 decides what is saved from what this tab really saved', () => {
 })
 
 test('the store and its renumbering record change in one update', () => {
-  assert.match(hook, /renames: addRenames\(st\.renames, out\.jobs, out\.findings\)/)
+  assert.match(hook, /renames: addRenames\(st\.renames, out\.jobs, out\.findings, out\.records\)/)
 })
 
 test('the open job editor saves onto the renumbered job', () => {
@@ -27,7 +27,7 @@ test('the open job editor saves onto the renumbered job', () => {
 })
 
 test('only a save from this tab confirms a job number', () => {
-  assert.match(hook, /synced\.current = now\n\s+setConfirmed\(new Set\(now\.jobs\.map\(j => j\.id\)\)\)/)
+  assert.match(hook, /synced\.current = now\n\s+setConfirmed\(\{ jobs: new Set\(now\.jobs\.map\(j => j\.id\)\)/)
 })
 
 test('an upload names only a confirmed job number', () => {
@@ -50,4 +50,35 @@ test('an AI draft names only a confirmed job number and keeps its screen through
 test('the open finding editor saves onto the renumbered finding and keeps its draft', () => {
   assert.match(src, /<FindingsView key=\{originOf\(renames\.jobs, selectedJob\.id\)\} resolveFinding=\{id => resolveId\(renames\.findings, id\)\} resolveJob=\{id => resolveId\(renames\.jobs, id\)\}/)
   assert.match(src, /id: editingFinding \? resolveFinding\(draft\.id\) : draft\.id, jobId: resolveJob\(draft\.jobId\)/)
+})
+
+// Verdict round 2 (Codex, 7877612): records were still upserted and an upload could fill or remove another tab's row.
+const content = src.slice(src.indexOf('const contentOf = '), src.indexOf('type Content = '))
+const uploads = src.slice(src.indexOf('const pendingUploads = useRef'), src.indexOf('const recordExport = '))
+
+test('records are sent as create and update, never as an upsert', () => {
+  assert.match(src, /records = ownedSet\(prev\.records, now\.records\)/)
+  assert.doesNotMatch(src, /records = diffSet\(/)
+})
+
+test('a record waiting for its file is still saved, so the save (not the upload) creates its row', () => {
+  assert.doesNotMatch(content, /blob:/, 'records with a local file link must not be held back from the save')
+  assert.match(content, /records: s\.records\.map\(\(\{ fileUrl, \.\.\.r \}\) => r\)/)
+})
+
+test('a 409 renumbers records this tab never saved and remembers where they went', () => {
+  assert.match(src, /records: new Set\(synced\.current\.records\.map/)
+  assert.match(src, /addRenames\(st\.renames, out\.jobs, out\.findings, out\.records\)/)
+  assert.match(src, /setConfirmed\(\{ jobs: new Set\(now\.jobs\.map\(j => j\.id\)\), records: new Set\(now\.records\.map\(r => r\.id\)\) \}\)/)
+})
+
+test('an upload names only its confirmed record number, and a failed upload removes only that row', () => {
+  assert.match(uploads, /ready\.forEach\(async \(\{ rec, file, jobRef, ref \}\)/)
+  assert.match(uploads, /form\.append\('ref', ref\)/)
+  assert.doesNotMatch(uploads, /form\.append\('ref', rec\.id\)/)
+  assert.match(uploads, /records: st\.records\.filter\(r => r\.id !== ref\)/)
+})
+
+test('an open record follows its record after a renumber', () => {
+  assert.match(src, /records\.find\(r => r\.id === resolveId\(renames\.records, selectedRecordId\)\)/)
 })

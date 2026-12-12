@@ -3,7 +3,7 @@
 // never overwrites; a taken id gets 409 id_taken with the ids the organisation holds, so the tab can renumber.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { register, closeDb, db, orgIdOf, newJobRef } from './helpers.mjs'
+import { register, closeDb, db, orgIdOf, newJobRef, upload, PNG } from './helpers.mjs'
 
 after(closeDb)
 
@@ -89,4 +89,47 @@ test('another business may use the same new number, and a 409 never lists anothe
   assert.equal(clash.status, 409)
   assert.ok(!clash.data.held.findings.includes('F-91'), 'business A finding id must not appear in business B held list')
   assert.deepEqual(await stored('Job', a.email, a.j, 'name'), ['Tab A job'])
+})
+
+// Verdict round 2 (Codex, 7877612): records were still upserted, so a second tab's new record could overwrite a record
+// another tab saved, and its later removal deleted that tab's row and file. Records now follow the same create-only rule.
+const record = (id, jobId, name = 'Fictional record') => ({ id, jobId, name, type: 'Photographs', date: '02 Jan 2026', size: '1 KB', status: 'Needs review' })
+
+test('a new record whose id another tab already saved gets 409 and the saved record and its file stay', async () => {
+  const { client, email, j } = await withJob()
+  const ref = 'DOC-910'
+  assert.equal((await sync(client, { records: { create: [record(ref, j, 'Tab A record')] } })).status, 200)
+  const up = await upload(client, { ref, jobRef: j })
+  assert.equal(up.status, 201, JSON.stringify(up.data))
+  const second = await sync(client, { records: { create: [record(ref, j, 'Tab B record')] } })
+  assert.equal(second.status, 409, JSON.stringify(second.data))
+  assert.equal(second.data?.code, 'id_taken')
+  assert.ok(second.data?.held?.records?.includes(ref), JSON.stringify(second.data))
+  assert.deepEqual(await stored('Record', email, ref, 'name'), ['evidence.png'])
+  assert.equal((await stored('Record', email, ref, 'fileSize'))[0], PNG.length)
+})
+
+test('after renumbering, the second tab saves and removes only its own record; the first tab keeps its file', async () => {
+  const { client, email, j } = await withJob()
+  assert.equal((await sync(client, { records: { create: [record('DOC-920', j, 'Tab A record')] } })).status, 200)
+  assert.equal((await upload(client, { ref: 'DOC-920', jobRef: j })).status, 201)
+  assert.equal((await sync(client, { records: { create: [record('DOC-920', j, 'Tab B record')] } })).status, 409)
+  assert.equal((await sync(client, { records: { create: [record('DOC-921', j, 'Tab B record')] } })).status, 200)
+  assert.equal((await sync(client, { records: { remove: ['DOC-921'] } })).status, 200)
+  assert.deepEqual(await stored('Record', email, 'DOC-921', 'name'), [])
+  assert.equal((await stored('Record', email, 'DOC-920', 'fileSize'))[0], PNG.length)
+})
+
+test('positive control: an edit to a saved record is stored', async () => {
+  const { client, email, j } = await withJob()
+  assert.equal((await sync(client, { records: { create: [record('DOC-930', j, 'First name')] } })).status, 200)
+  const r = await sync(client, { records: { update: [record('DOC-930', j, 'Edited name')] } })
+  assert.equal(r.status, 200, JSON.stringify(r.data))
+  assert.deepEqual(await stored('Record', email, 'DOC-930', 'name'), ['Edited name'])
+})
+
+test('the old records upsert list is refused with 422, so a stale tab never drops changes silently', async () => {
+  const { client, j } = await withJob()
+  const r = await sync(client, { records: { upsert: [record('DOC-940', j)] } })
+  assert.equal(r.status, 422, JSON.stringify(r.data))
 })

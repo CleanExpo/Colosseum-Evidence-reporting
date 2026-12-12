@@ -14,16 +14,16 @@ const sync = (client, json) => client.call('/api/workspace/sync', { method: 'PUT
 test('positive control: sync accepts well-formed job, record and finding ids', async () => {
   const { client } = await register()
   const j = newJobRef()
-  const r = await sync(client, { jobs: { create: [job(j)] }, records: { upsert: [record(docRef(), j)] }, findings: { create: [finding('F-91', j)] } })
+  const r = await sync(client, { jobs: { create: [job(j)] }, records: { create: [record(docRef(), j)] }, findings: { create: [finding('F-91', j)] } })
   assert.equal(r.status, 200)
 })
 
 for (const [name, body] of [
   ['a job id in another format', { jobs: { create: [job('JOB-1')] } }],
-  ['a record id with an underscore', { records: { upsert: [record('DOC_999')] } }],
-  ['a record id with another prefix', { records: { upsert: [record('LONGRECORDCODE-999')] } }],
-  ['a record id with a letter suffix', { records: { upsert: [record('DOC-999A')] } }],
-  ['a record pointing at a badly formed job id', { records: { upsert: [record('DOC-901', 'NOPE-1')] } }],
+  ['a record id with an underscore', { records: { create: [record('DOC_999')] } }],
+  ['a record id with another prefix', { records: { create: [record('LONGRECORDCODE-999')] } }],
+  ['a record id with a letter suffix', { records: { create: [record('DOC-999A')] } }],
+  ['a record pointing at a badly formed job id', { records: { create: [record('DOC-901', 'NOPE-1')] } }],
   ['a finding id in another format', { findings: { create: [finding('F_01')] } }],
   ['a record removal with a badly formed id', { records: { remove: ['REC-1'] } }],
   ['a job removal with a badly formed id', { jobs: { remove: ['JOB-1'] } }],
@@ -80,7 +80,7 @@ test('uploads to the same new record at the same moment: one wins, the rest get 
 test('uploads at the same moment to a record saved without a file: one wins, the rest get 409', async () => {
   const { client } = await register()
   const ref = docRef()
-  assert.equal((await sync(client, { records: { upsert: [record(ref)] } })).status, 200)
+  assert.equal((await sync(client, { records: { create: [record(ref)] } })).status, 200)
   await race(client, ref)
 })
 

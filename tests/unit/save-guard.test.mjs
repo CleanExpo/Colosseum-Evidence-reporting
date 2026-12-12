@@ -89,11 +89,52 @@ test('a renumbered job is confirmed under its new number only', () => {
 
 test('an upload waits until its job is confirmed, then goes to the renumbered job', () => {
   const pending = [{ id: 'DOC-010', jobId: 'CL-2026-004' }, { id: 'DOC-011', jobId: 'CL-2026-001' }]
-  const first = splitUploads(pending, new Set(['CL-2026-001']), emptyRenames())
+  const first = splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-010', 'DOC-011']) }, emptyRenames())
   assert.deepEqual(first.ready.map(u => [u.id, u.jobRef]), [['DOC-011', 'CL-2026-001']])
   assert.deepEqual(first.waiting.map(u => u.id), ['DOC-010'])
   const r = addRenames(emptyRenames(), { 'CL-2026-004': 'CL-2026-005' }, {})
-  const later = splitUploads(first.waiting, new Set(['CL-2026-001', 'CL-2026-005']), r)
+  const later = splitUploads(first.waiting, { jobs: new Set(['CL-2026-001', 'CL-2026-005']), records: new Set(['DOC-010', 'DOC-011']) }, r)
   assert.deepEqual(later.ready.map(u => [u.id, u.jobRef]), [['DOC-010', 'CL-2026-005']])
   assert.equal(later.waiting.length, 0)
+})
+
+// Verdict round 2 (Codex, 7877612): records had no create-only rule, so a second tab's new record could take over a
+// record another tab saved. Records now renumber on 409 like jobs and findings, and uploads wait for their record.
+import { confirmedRecord } from '../../lib/save-guard.ts'
+
+test('a taken new record is renumbered above every held number, and findings that cite it follow', () => {
+  const s = { jobs: [{ id: 'CL-2026-001' }], selectedJobId: 'CL-2026-001', reviewed: {}, requested: [],
+    records: [{ id: 'DOC-010', jobId: 'CL-2026-001' }, { id: 'DOC-011', jobId: 'CL-2026-001' }],
+    findings: [{ id: 'F-01', jobId: 'CL-2026-001', support: ['DOC-010 · page 2', 'DOC-011'], conflict: ['DOC-010'] }] }
+  const saved = { jobs: new Set(['CL-2026-001']), findings: new Set(['F-01']), records: new Set(['DOC-011']) }
+  const out = renumberTakenWithMap(s, saved, { jobs: ['CL-2026-001'], findings: ['F-01'], records: ['DOC-010', 'DOC-011', 'DOC-015'] })
+  assert.deepEqual(out.records, { 'DOC-010': 'DOC-016' })
+  assert.deepEqual(out.store.records.map(r => r.id), ['DOC-016', 'DOC-011'], 'a record this tab saved keeps its number')
+  assert.deepEqual(out.store.findings[0].support, ['DOC-016 · page 2', 'DOC-011'])
+  assert.deepEqual(out.store.findings[0].conflict, ['DOC-016'])
+})
+
+test('a held list without records leaves records alone (older server answer)', () => {
+  const s = { jobs: [], selectedJobId: '', reviewed: {}, requested: [], records: [{ id: 'DOC-010', jobId: 'CL-2026-001' }], findings: [] }
+  const out = renumberTakenWithMap(s, { jobs: new Set(), findings: new Set(), records: new Set() }, { jobs: [], findings: [] })
+  assert.equal(out.store, s)
+  assert.deepEqual(out.records, {})
+})
+
+test('record renames chain and resolve like job renames', () => {
+  let r = addRenames(emptyRenames(), {}, {}, { 'DOC-010': 'DOC-016' })
+  r = addRenames(r, {}, {}, { 'DOC-016': 'DOC-020' })
+  assert.equal(resolveId(r.records, 'DOC-010'), 'DOC-020')
+  assert.equal(originOf(r.records, 'DOC-020'), 'DOC-010')
+})
+
+test('an upload waits until both its job and its record are confirmed, then sends the renumbered record', () => {
+  const pending = [{ id: 'DOC-010', jobId: 'CL-2026-001' }]
+  const noRecord = splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set() }, emptyRenames())
+  assert.equal(noRecord.ready.length, 0, 'job confirmed but record not yet saved: wait')
+  const r = addRenames(emptyRenames(), {}, {}, { 'DOC-010': 'DOC-016' })
+  assert.equal(splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-010']) }, r).ready.length, 0, 'the old number belongs to the other tab now')
+  const ok = splitUploads(pending, { jobs: new Set(['CL-2026-001']), records: new Set(['DOC-016']) }, r)
+  assert.deepEqual(ok.ready.map(u => [u.ref, u.jobRef]), [['DOC-016', 'CL-2026-001']])
+  assert.equal(confirmedRecord(new Set(['DOC-016']), r, 'DOC-010'), 'DOC-016')
 })

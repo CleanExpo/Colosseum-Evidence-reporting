@@ -25,8 +25,8 @@ export function serialFlusher(run: () => Promise<void>): () => Promise<void> {
 export type IdMap = Record<string, string>
 // current: every number this tab ever used -> the item's number now. first: the item's number now -> its first number.
 type Track = { current: IdMap; first: IdMap }
-export type Renames = { jobs: Track; findings: Track }
-export const emptyRenames = (): Renames => ({ jobs: { current: {}, first: {} }, findings: { current: {}, first: {} } })
+export type Renames = { jobs: Track; findings: Track; records: Track }
+export const emptyRenames = (): Renames => ({ jobs: { current: {}, first: {} }, findings: { current: {}, first: {} }, records: { current: {}, first: {} } })
 
 function add(prev: Track, moves: IdMap): Track {
   const current: IdMap = {}
@@ -37,8 +37,8 @@ function add(prev: Track, moves: IdMap): Track {
   return { current, first }
 }
 
-export function addRenames(prev: Renames, jobs: IdMap, findings: IdMap): Renames {
-  return { jobs: add(prev.jobs, jobs), findings: add(prev.findings, findings) }
+export function addRenames(prev: Renames, jobs: IdMap, findings: IdMap, records: IdMap = {}): Renames {
+  return { jobs: add(prev.jobs, jobs), findings: add(prev.findings, findings), records: add(prev.records, records) }
 }
 
 export const resolveId = (t: Track, id: string): string => t.current[id] ?? id
@@ -52,11 +52,22 @@ export function confirmedRef(confirmed: ReadonlySet<string>, renames: Renames, i
   return confirmed.has(now) ? now : null
 }
 
-export function splitUploads<T extends { jobId: string }>(pending: T[], confirmed: ReadonlySet<string>, renames: Renames): { ready: (T & { jobRef: string })[]; waiting: T[] } {
-  const ready: (T & { jobRef: string })[] = [], waiting: T[] = []
+// 4. A record number counts only once a save from this tab created it (and after a 409, only under its new number).
+//    An upload fills a record row, so it waits for both its job and its own record: it can then only ever fill a
+//    row this tab created, never one another tab saved under the same number.
+export function confirmedRecord(confirmed: ReadonlySet<string>, renames: Renames, id: string): string | null {
+  const now = resolveId(renames.records, id)
+  return confirmed.has(now) ? now : null
+}
+
+export type Confirmed = { jobs: ReadonlySet<string>; records: ReadonlySet<string> }
+
+export function splitUploads<T extends { id: string; jobId: string }>(pending: T[], confirmed: Confirmed, renames: Renames): { ready: (T & { jobRef: string; ref: string })[]; waiting: T[] } {
+  const ready: (T & { jobRef: string; ref: string })[] = [], waiting: T[] = []
   for (const u of pending) {
-    const jobRef = confirmedRef(confirmed, renames, u.jobId)
-    if (jobRef) ready.push({ ...u, jobRef }); else waiting.push(u)
+    const jobRef = confirmedRef(confirmed.jobs, renames, u.jobId)
+    const ref = confirmedRecord(confirmed.records, renames, u.id)
+    if (jobRef && ref) ready.push({ ...u, jobRef, ref }); else waiting.push(u)
   }
   return { ready, waiting }
 }
