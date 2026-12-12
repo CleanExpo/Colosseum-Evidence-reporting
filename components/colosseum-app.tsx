@@ -12,6 +12,7 @@ import { toast } from '@/components/toast'
 import { AccountSecurity } from '@/components/account-security'
 import { pathFor, viewFor } from '@/lib/routes'
 import { findingId, idNumber, nextJobId, recordId } from '@/lib/ids'
+import { renumberTaken, type Held } from '@/lib/renumber'
 import MarketingSite from '@/components/marketing-site'
 import { GettingStarted, OnboardingFlow, type ChecklistItem } from '@/components/onboarding'
 import { ColosseumLogo } from '@/components/brand'
@@ -67,11 +68,17 @@ function diffSet<T extends { id: string }>(prev: T[], next: T[]) {
   const ids = new Set(next.map(i => i.id))
   return { upsert: next.filter(i => before.get(i.id) !== JSON.stringify(i)), remove: prev.filter(i => !ids.has(i.id)).map(i => i.id) }
 }
+// Jobs and findings: new items go in `create`, which the server never lets overwrite a saved row (UNI-3904).
+function ownedSet<T extends { id: string }>(prev: T[], next: T[]) {
+  const { upsert, remove } = diffSet(prev, next)
+  const had = new Set(prev.map(i => i.id))
+  return { create: upsert.filter(i => !had.has(i.id)), update: upsert.filter(i => had.has(i.id)), remove }
+}
 async function api<T = Record<string, unknown>>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: init?.body instanceof FormData ? init?.headers : { 'Content-Type': 'application/json', ...init?.headers } })
   const data = await res.json().catch(() => ({}))
   if (res.status === 401) { window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`; throw new Error('Please sign in') }
-  if (!res.ok) throw Object.assign(new Error(data.error ?? 'Request failed'), { status: res.status, code: data.code })
+  if (!res.ok) throw Object.assign(new Error(data.error ?? 'Request failed'), { status: res.status, code: data.code, data })
   return data as T
 }
 function useAccountStore(initial: Store) {
@@ -81,10 +88,10 @@ function useAccountStore(initial: Store) {
   const timer = useRef<number | undefined>(undefined)
   const flush = useCallback(async (next: Store) => {
     const now = contentOf(next); const prev = synced.current
-    const jobs = diffSet(prev.jobs, now.jobs), records = diffSet(prev.records, now.records), findings = diffSet(prev.findings, now.findings)
+    const jobs = ownedSet(prev.jobs, now.jobs), records = diffSet(prev.records, now.records), findings = ownedSet(prev.findings, now.findings)
     const settingsChanged = JSON.stringify(prev.settings) !== JSON.stringify(now.settings)
     const profileChanged = JSON.stringify(prev.profile) !== JSON.stringify(now.profile)
-    const any = jobs.upsert.length + jobs.remove.length + records.upsert.length + records.remove.length + findings.upsert.length + findings.remove.length
+    const any = jobs.create.length + jobs.update.length + jobs.remove.length + records.upsert.length + records.remove.length + findings.create.length + findings.update.length + findings.remove.length
     if (!any && !settingsChanged && !profileChanged) return
     setSaveState('saving')
     try {
@@ -92,7 +99,18 @@ function useAccountStore(initial: Store) {
       if (any || settingsChanged) await api('/api/workspace/sync', { method: 'PUT', body: JSON.stringify({ jobs, records, findings, settings: settingsChanged ? now.settings : undefined }) })
       synced.current = now
       setSaveState('saved')
-    } catch { setSaveState('error') }
+    } catch (error) {
+      // Another tab saved a job or finding under the same new number. Nothing was written: give this tab's unsaved new
+      // items free numbers and the store change saves them again (UNI-3904).
+      const held = (error as { code?: string; data?: { held?: Held } }).code === 'id_taken' ? (error as { data?: { held?: Held } }).data?.held : undefined
+      if (held) {
+        const saved = { jobs: new Set(prev.jobs.map(j => j.id)), findings: new Set(prev.findings.map(f => f.id)) }
+        setStore(s => renumberTaken(s, saved, held))
+        setSaveState('saving')
+        return
+      }
+      setSaveState('error')
+    }
   }, [])
   useEffect(() => {
     window.clearTimeout(timer.current)

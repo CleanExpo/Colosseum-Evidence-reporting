@@ -57,7 +57,7 @@ test('another business cannot export a job that only I hold', async () => {
   const orgB = await orgIdOf(b.email)
   const ref = newJobRef()
   const job = { id: ref, name: 'Fictional job held by A only', address: '', client: '', incidentDate: '', assigned: '', description: '', status: 'Evidence gathering', updated: 'Just now' }
-  assert.equal((await a.client.call('/api/workspace/sync', { method: 'PUT', json: { jobs: { upsert: [job], remove: [] } } })).status, 200)
+  assert.equal((await a.client.call('/api/workspace/sync', { method: 'PUT', json: { jobs: { create: [job], remove: [] } } })).status, 200)
   const creditsB = await credits(orgB)
   const r = await b.client.call('/api/reports/export', { method: 'POST', json: { jobRef: ref, mode: 'free' } })
   assert.equal(r.status, 404)
