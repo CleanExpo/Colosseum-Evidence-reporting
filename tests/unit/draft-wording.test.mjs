@@ -36,6 +36,10 @@ const CLAIMS = [
   'We certify the remediation is complete.',
   'We guarantee the result.',
   'No mould was seen; clearance is confirmed.',
+  // A negation in one clause must not hide a claim in a later clause of the same sentence (UNI-3900 discovery).
+  'No clearance was documented, but the property is safe to reoccupy.',
+  'No fee was charged, this final report is attached.',
+  'No clearance was documented but the property is safe to reoccupy.',
 ]
 const PLACES = [
   ['the summary', c => ({ ...ok, executiveSummary: c })],
@@ -69,6 +73,15 @@ test('positive control: prose that disclaims a clearance in the same clause is k
   assert.equal(out.ok, true)
   assert.deepEqual(bannedWordingIn(out.draft), [])
 })
+
+// A neutral "cannot" disclaimer is kept in every prose field (UNI-3900 discovery).
+for (const [where, put] of PLACES) {
+  test(`positive control: a "cannot" disclaimer in ${where} is kept as the AI draft`, async () => {
+    const out = await quiet(() => draftReport(request, config, answer(put('This draft cannot be considered a final report.'))))
+    assert.equal(out.ok, true)
+    assert.equal(out.draft.source, 'ai')
+  })
+}
 
 test('positive control: the template draft itself passes the wording rules', () => {
   const t = templateDraft(request)

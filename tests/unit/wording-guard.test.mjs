@@ -63,6 +63,31 @@ test('a negation in one clause does not excuse a banned phrase in the next claus
   assert.equal(findHits('It is not a safe-to-reoccupy finding').length, 0)
 })
 
+// Negation scope (UNI-3900, UNI-3931). A negation excuses only a banned phrase that comes after it in the same
+// clause. A comma that opens a new clause, or a word such as "but", ends the scope; a short list item does not.
+test('a negation does not reach a banned phrase in a later clause of the same segment', () => {
+  assert.equal(findHits('No clearance was documented, but the property is safe to reoccupy.').length, 1)
+  assert.equal(findHits('No fee, your final report is ready').length, 1)
+  assert.equal(findHits('Nothing was moved, however we guarantee results').length, 1)
+  assert.equal(findHits('There is no mould and the drying is compliant with the standard').length, 1)
+  // A contrast word ends the scope even with no comma before it.
+  assert.equal(findHits('No clearance was documented but the property is safe to reoccupy').length, 1)
+  // A comma with no "and" or "or" is a clause break, not a list.
+  assert.equal(findHits('No fee, final report included').length, 1)
+  // A negation after the phrase does not excuse it.
+  assert.equal(findHits('The kitchen is safe to reoccupy, not damp').length, 1)
+  // A banned phrase that itself starts with No is not excused by its own first word.
+  assert.equal(findHits('No subscription needed').length, 1)
+})
+
+test('a negation still covers the phrase it governs, including a short list', () => {
+  assert.equal(findHits('This draft cannot be considered a final report.').length, 0)
+  assert.equal(findHits('This draft can’t be called a final report.').length, 0)
+  assert.equal(findHits('It is never a final report, health, clearance or compliance finding.').length, 0)
+  assert.equal(findHits('It is not a final report, and it is not a health, clearance or compliance finding.').length, 0)
+  assert.equal(findHits('No clearance, certification or guarantee is given.').length, 0)
+})
+
 test('report screens and exports carry the neutral-evidence line', () => {
   const LINE = 'This is a neutral evidence report. It is not a final report, and it is not a health, clearance or compliance finding.'
   const lib = readFileSync(join(ROOT, 'lib/copy.ts'), 'utf8')
