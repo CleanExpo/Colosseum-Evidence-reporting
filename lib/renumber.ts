@@ -16,6 +16,11 @@ type Shape = {
 const yearOf = (id: string) => Number(/^CL-(\d{4})-/.exec(id)?.[1] ?? new Date().getFullYear())
 
 export function renumberTaken<S extends Shape>(s: S, saved: { jobs: Set<string>; findings: Set<string> }, held: Held): S {
+  return renumberTakenWithMap(s, saved, held).store
+}
+
+// Same, and says which numbers moved, so open edit windows can follow their item (UNI-3904).
+export function renumberTakenWithMap<S extends Shape>(s: S, saved: { jobs: Set<string>; findings: Set<string> }, held: Held): { store: S; jobs: Record<string, string>; findings: Record<string, string> } {
   const takenJobs = new Set(held.jobs), takenFindings = new Set(held.findings)
   const jobPool = [...held.jobs, ...s.jobs.map(j => j.id)]
   const jobMap = new Map<string, string>()
@@ -31,10 +36,11 @@ export function renumberTaken<S extends Shape>(s: S, saved: { jobs: Set<string>;
     if (saved.findings.has(f.id) || !takenFindings.has(f.id)) continue
     findingMap.set(f.id, findingId(++top))
   }
-  if (!jobMap.size && !findingMap.size) return s
+  const jobs = Object.fromEntries(jobMap), findings = Object.fromEntries(findingMap)
+  if (!jobMap.size && !findingMap.size) return { store: s, jobs, findings }
   const job = (id: string) => jobMap.get(id) ?? id
   const fid = (id: string) => findingMap.get(id) ?? id
-  return {
+  return { jobs, findings, store: {
     ...s,
     jobs: s.jobs.map(j => ({ ...j, id: job(j.id) })),
     records: s.records.map(r => ({ ...r, jobId: job(r.jobId) })),
@@ -42,5 +48,5 @@ export function renumberTaken<S extends Shape>(s: S, saved: { jobs: Set<string>;
     selectedJobId: job(s.selectedJobId),
     reviewed: Object.fromEntries(Object.entries(s.reviewed).map(([k, v]) => [job(k), v])),
     requested: s.requested.map(fid),
-  }
+  } }
 }
