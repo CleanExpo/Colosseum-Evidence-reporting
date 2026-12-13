@@ -6,7 +6,7 @@ export function ColosseumLogo({ className = '', title, mono = false }: { classNa
   const arches = (y: number, h: number, xs: number[], w: number) => xs.map(x => <path key={`${y}-${x}`} d={`M${x} ${y + h}v-${h - w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0v${h - w / 2}z`} fill="#000" />)
   return <svg className={className} viewBox="0 0 64 40" role={title ? 'img' : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
     <defs>
-      <linearGradient id={`g${id}`} x1="0" y1="0" x2="64" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#06b6d4" /><stop offset=".5" stopColor="#6366f1" /><stop offset="1" stopColor="#a855f7" /></linearGradient>
+      <linearGradient id={`g${id}`} x1="0" y1="0" x2="64" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#f98949" /><stop offset=".5" stopColor="#c85312" /><stop offset="1" stopColor="#da550a" /></linearGradient>
       <mask id={`m${id}`}>
         <path d="M2 38V12.5C10 6 22 3.5 33 4c5 .2 9 1 12 2.2V18l5-3.6 6 1.2 2-2.2 4 2.6V38z" fill="#fff" />
         <rect x="2" y="15.2" width="60" height="1.6" fill="#000" />

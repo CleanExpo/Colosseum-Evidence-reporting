@@ -40,7 +40,7 @@ export function withNeutralNote(m: Message): Message {
   return {
     ...m,
     text: `${m.text}\n\n${NOTE_TEXT}\n`,
-    html: `${html}\n<p style="font-size:12px;line-height:1.5;color:#475569;margin:24px 0 0">${NOTE_TEXT}</p>`,
+    html: `${html}\n<p style="font-size:12px;line-height:1.5;color:#5e5249;margin:24px 0 0">${NOTE_TEXT}</p>`,
   }
 }
 
