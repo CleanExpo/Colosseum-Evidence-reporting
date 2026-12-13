@@ -43,7 +43,7 @@ function SamplingBars() {
   const max = Math.max(...samplingSeries.flatMap(s => [...s.values]))
   const groupW = (W - 60) / samplingPhases.length
   const barW = 26
-  const tones = ['#9d4616', '#f98949', '#ada096']
+  const tones = ['#b84606', '#885b15', '#6f6560']
   return <svg viewBox={`0 0 ${W} ${H}`} className="rd-chart" role="img" aria-label="Raw counts by sampling location, before, during and after work">
     {[0, .25, .5, .75, 1].map(t => { const y = base - t * (base - top); return <g key={t}><line x1="44" x2={W - 8} y1={y} y2={y} className="rd-grid" /><text x="38" y={y + 3} textAnchor="end" className="rd-axis">{Math.round(max * t)}</text></g> })}
     {samplingPhases.map((p, pi) => { const gx = 60 + pi * groupW + (groupW - samplingSeries.length * (barW + 6)) / 2; return <g key={p.key}>

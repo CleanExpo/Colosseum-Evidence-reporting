@@ -344,7 +344,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 120px; }
 .cx-onb-line li { position: relative; border: 1px solid var(--cx-line); border-radius: 18px; background: #ffffff; transition: box-shadow .3s ease, border-color .3s ease, opacity .7s var(--ease), transform .7s var(--ease); }
 .cx-onb-line li.on { border-color: var(--cx-t); box-shadow: 0 20px 50px rgb(107 48 15 / 12%); }
 .cx-onb-line button { display: grid; grid-template-columns: 44px 120px 1fr auto; align-items: center; gap: 14px; width: 100%; padding: 16px 18px 16px 12px; border: 0; background: none; color: var(--cx-ink); font: inherit; text-align: left; cursor: pointer; }
-.cx-onb-dot { display: grid; place-items: center; width: 42px; height: 42px; border: 2px solid #efb08e; border-radius: 50%; background: #ffffff; color: #8c7a6e; font-family: var(--font-serif); font-size: 18px; font-weight: 600; transition: all .3s ease; }
+.cx-onb-dot { display: grid; place-items: center; width: 42px; height: 42px; border: 2px solid #efb08e; border-radius: 50%; background: #ffffff; color: #6f6560; font-family: var(--font-serif); font-size: 18px; font-weight: 600; transition: all .3s ease; }
 .cx-onb-line li.on .cx-onb-dot, .cx-onb-line li.past .cx-onb-dot { border-color: var(--cx-t); background: var(--cx-t); color: #ffffff; }
 .cx-onb-when { color: var(--cx-t-deep); font-size: 13px; font-weight: 800; letter-spacing: .04em; }
 .cx-onb-when small { display: block; color: #8c7a6e; font-weight: 600; letter-spacing: 0; }
@@ -392,7 +392,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 120px; }
 .cx-footer .cx-wrap { display: grid; grid-template-columns: 1fr auto; gap: 26px; }
 .cx-foot-brand { display: flex; align-items: center; gap: 12px; color: #ffffff; font-family: var(--font-serif); font-size: 22px; }
 .cx-foot-brand .cx-brand-logo { color: #9f4817; }
-.cx-foot-brand small { display: block; color: #817166; font-family: var(--font-sans); font-size: 13px; }
+.cx-foot-brand small { display: block; color: #6f6560; font-family: var(--font-sans); font-size: 13px; }
 .cx-footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 14px; }
 .cx-footer nav a:hover { color: #ffffff; }
 .cx-foot-bottom { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-top: 22px; border-top: 1px solid rgb(255 255 255 / 8%); font-size: 13px; }

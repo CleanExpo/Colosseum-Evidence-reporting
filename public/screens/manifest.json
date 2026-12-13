@@ -3,7 +3,7 @@
   "screens": [
     {
       "file": "overview.webp",
-      "sha256": "674371049f4c19d7bcd7f4ee227cbd10260d5a4f398058291321ef8c8410f6ad",
+      "sha256": "b8db016734d2622c9a25f162363a2dced211f1062fa5530fc0f05a36b354abfc",
       "width": 1440,
       "height": 900,
       "source": "demo: Overview",
@@ -11,7 +11,7 @@
     },
     {
       "file": "timeline.webp",
-      "sha256": "6e5756ac09f3e204983e6a42ef4c28b657e72d4ed3139bc6e69a7766d51d88a7",
+      "sha256": "5b3c92a915f384176f98c05a22fa0f623a591b0d0f27238d95377d8661597bed",
       "width": 1440,
       "height": 900,
       "source": "demo: Timeline",
@@ -19,7 +19,7 @@
     },
     {
       "file": "findings.webp",
-      "sha256": "2293cb2f46d110628b75e9542a61205e69e10dd8e274d933a9d5bac69351a854",
+      "sha256": "9009386d971b93a7ab2c85c9b7806df892db46eba837f31acf756f09a2b42414",
       "width": 1440,
       "height": 900,
       "source": "demo: Findings & analysis",
@@ -27,7 +27,7 @@
     },
     {
       "file": "report.webp",
-      "sha256": "d0c08c04abf90021cf4d3f9bf0e643cb723d5171c1bac3bb910595e0b2767bf5",
+      "sha256": "08471cac755f36f5d8338707aed1452566a04448d2f7995cd752f580320b07e5",
       "width": 1440,
       "height": 900,
       "source": "demo: Report builder",
