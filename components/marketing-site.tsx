@@ -485,7 +485,7 @@ function SiteFooter({ onEnter }: { onEnter: Enter }) {
             : <a href={l.href}>{l.label}{l.href?.startsWith('/') && <ArrowUpRight size={13} />}</a>}</li>)}</ul>
         </div>)}
       </div>
-      <svg className="ft-word" viewBox="0 0 1000 140" aria-hidden><defs><linearGradient id="ftg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#a5b4fc" stopOpacity=".26" /><stop offset=".9" stopColor="#a5b4fc" stopOpacity="0" /></linearGradient></defs><text x="500" y="128" textAnchor="middle" textLength="996" lengthAdjust="spacingAndGlyphs" fill="url(#ftg)">COLOSSEUM</text></svg>
+      <svg className="ft-word" viewBox="0 0 1000 140" aria-hidden><defs><linearGradient id="ftg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#faa371" stopOpacity=".26" /><stop offset=".9" stopColor="#faa371" stopOpacity="0" /></linearGradient></defs><text x="500" y="128" textAnchor="middle" textLength="996" lengthAdjust="spacingAndGlyphs" fill="url(#ftg)">COLOSSEUM</text></svg>
       <div className="ft-bottom">
         <span>© 2026 Colosseum. Made for Australian restorers.</span>
         <span className="ft-note">Evidence organisation, not professional determination.</span>

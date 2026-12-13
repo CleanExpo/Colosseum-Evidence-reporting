@@ -1,0 +1,13 @@
+{
+  "schema": "done/1",
+  "work_id": "w_f5fa89ff5ae8",
+  "contract_digest": "b4d60e12bda2bc0ff9d88a5d81955ca31b6e54f7a00bab918c6804acaf80e7ed",
+  "baseline_head": "48180938344d094d60a91f7fa3d80a4554321675",
+  "identity_key": "uni-3947-colosseum-colours@C:\\Users\\Disaster Recovery 4\\colosseum-work\\Colosseum-Evidence-reporting\\.git\\worktrees\\door-uni-3947",
+  "locked_at_utc": "2026-12-12T23:58:09Z",
+  "criteria_count": 4,
+  "recipe_pins": {
+    "checks\\c4-promises.mjs": "b5bdee3491303324afe9c6a2d1ac2f13c4e27eaa8fa4b0a13f0b8ebf4b18b16b",
+    "checks\\c6-github.mjs": "b3c19e6557becb6981dcb30fad9ca8d15497777bc13b2641d0395ca8113e3f13"
+  }
+}

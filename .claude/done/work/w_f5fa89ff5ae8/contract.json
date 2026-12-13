@@ -1,0 +1,39 @@
+{
+  "schema": "done/1",
+  "work_id": "w_f5fa89ff5ae8",
+  "version": 1,
+  "supersedes": null,
+  "goal": "UNI-3947: replace the blue theme with the real Colosseum colours (source: original Colosseum demo style.css in Drive, 27/11/2026)",
+  "created_at_utc": "2026-12-12T23:58:06Z",
+  "identity_key": "uni-3947-colosseum-colours@C:\\Users\\Disaster Recovery 4\\colosseum-work\\Colosseum-Evidence-reporting\\.git\\worktrees\\door-uni-3947",
+  "baseline_observed": {
+    "head": "48180938344d094d60a91f7fa3d80a4554321675",
+    "branch": "uni-3947-colosseum-colours",
+    "dirty_count": 0
+  },
+  "criteria": [
+    {
+      "id": "D1",
+      "text": "TypeScript type-check exits 0 on HEAD",
+      "recipe": "\"C:/Program Files/nodejs/node.exe\" node_modules/typescript/bin/tsc --noEmit",
+      "timeout": 900
+    },
+    {
+      "id": "D2",
+      "text": "Unit suite exits 0 on HEAD, including tests/unit/brand-colours.test.mjs: no blue, indigo, violet or cyan colour left in the app's styles, components, emails or icon; theme tokens equal the Colosseum source values; text and control colour pairs meet WCAG AA",
+      "recipe": "\"C:/Program Files/nodejs/node.exe\" --import tsx --test \"tests/unit/*.test.mjs\"",
+      "timeout": 900
+    },
+    {
+      "id": "D3",
+      "text": "Promise map check C4 passes",
+      "recipe": "\"C:/Program Files/nodejs/node.exe\" .claude/done/checks/c4-promises.mjs"
+    },
+    {
+      "id": "D4",
+      "text": "GitHub Actions ci.yml ran on this exact pushed HEAD; typecheck, build, integration and smoke jobs concluded success with no skipped steps",
+      "recipe": "\"C:/Program Files/nodejs/node.exe\" .claude/done/checks/c6-github.mjs",
+      "timeout": 120
+    }
+  ]
+}

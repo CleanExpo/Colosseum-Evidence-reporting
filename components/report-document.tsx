@@ -43,7 +43,7 @@ function SamplingBars() {
   const max = Math.max(...samplingSeries.flatMap(s => [...s.values]))
   const groupW = (W - 60) / samplingPhases.length
   const barW = 26
-  const tones = ['#4f46e5', '#06b6d4', '#94a3b8']
+  const tones = ['#9d4616', '#f98949', '#ada096']
   return <svg viewBox={`0 0 ${W} ${H}`} className="rd-chart" role="img" aria-label="Raw counts by sampling location, before, during and after work">
     {[0, .25, .5, .75, 1].map(t => { const y = base - t * (base - top); return <g key={t}><line x1="44" x2={W - 8} y1={y} y2={y} className="rd-grid" /><text x="38" y={y + 3} textAnchor="end" className="rd-axis">{Math.round(max * t)}</text></g> })}
     {samplingPhases.map((p, pi) => { const gx = 60 + pi * groupW + (groupW - samplingSeries.length * (barW + 6)) / 2; return <g key={p.key}>
@@ -93,7 +93,7 @@ export function ReportDocument(p: Props) {
           <p>{job.name}</p>
           <span>{job.address}</span>
         </div>
-        <svg className="rd-cover-art" viewBox="0 0 400 200" aria-hidden><defs><linearGradient id="rdg" x1="0" x2="1"><stop offset="0" stopColor="#22d3ee" /><stop offset=".5" stopColor="#818cf8" /><stop offset="1" stopColor="#c084fc" /></linearGradient></defs>{[0, 1, 2, 3, 4].map(i => <path key={i} d={`M0 ${150 - i * 18} C 90 ${110 - i * 22}, 160 ${190 - i * 14}, 260 ${120 - i * 20} S 380 ${90 - i * 10}, 400 ${100 - i * 16}`} stroke="url(#rdg)" strokeWidth="1.4" fill="none" opacity={0.9 - i * 0.15} />)}</svg>
+        <svg className="rd-cover-art" viewBox="0 0 400 200" aria-hidden><defs><linearGradient id="rdg" x1="0" x2="1"><stop offset="0" stopColor="#f6b28b" /><stop offset=".5" stopColor="#f36d23" /><stop offset="1" stopColor="#f97c36" /></linearGradient></defs>{[0, 1, 2, 3, 4].map(i => <path key={i} d={`M0 ${150 - i * 18} C 90 ${110 - i * 22}, 160 ${190 - i * 14}, 260 ${120 - i * 20} S 380 ${90 - i * 10}, 400 ${100 - i * 16}`} stroke="url(#rdg)" strokeWidth="1.4" fill="none" opacity={0.9 - i * 0.15} />)}</svg>
       </div>
       <div className="rd-cover-body">
         <dl className="rd-cover-facts">
