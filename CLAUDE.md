@@ -16,7 +16,7 @@ Read these files at start, and append to them as you work:
 
 - A Colosseum report is a neutral evidence report. It is never a final report, and never a health, clearance or compliance finding. Every screen, export and email says so.
 - Never commit to main. Rana commits to main; agents work on `uni-NNNN-<slug>` branches and open draft PRs titled `[UNPROVEN] ...`.
-- No sale to anyone until two written hygienist sign-offs are logged on UNI-3776 and Phill gives release authority.
+- Sales stay closed until Phill gives release authority. Before that, the method, the sample reports and the wording are reviewed by Claude, GPT-6.3 Astra, Jev and Google DeepMind, with each verdict logged on UNI-3776. No outside hygienist sign-off is required (founder ruling, 14/12/2026, replacing the two-hygienist rule).
 - Price (founder ruling): A$660 per report standalone, A$440 for paying RestoreAssist customers. That buys the first finalised report plus five revisions. The A$99-for-50 credit pack is retired.
 - Email goes through Mailtrap. AI goes through Claude on the Max-plan API credits, read from 1Password at run time. Never a Max login or OAuth token in the product.
 - No real case data in tests. Fictional cases only.
