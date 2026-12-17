@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/CleanExpo/colosseum-evidence-reporting/docs/open-evidence-export.schema.json",
+  "title": "Colosseum open evidence export",
+  "description": "Neutral evidence data: samples as recorded, known unknowns, descriptive statistics and the sourced known knowns they were checked against. No verdict, score or conclusion fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "notice", "generatedAt", "knownKnownsVersion", "job", "samples", "knownUnknowns", "statistics", "knownKnowns"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "0.1.0" },
+    "notice": { "type": "string" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "knownKnownsVersion": { "type": "string" },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref"],
+      "properties": {
+        "ref": { "type": "string" },
+        "incidentDate": { "type": "string" },
+        "remediationStart": { "type": "string" },
+        "worksCompleteAt": { "type": "string" },
+        "address": { "type": "string", "description": "Only present when the user chose to include identifying details." },
+        "client": { "type": "string", "description": "Only present when the user chose to include identifying details." }
+      }
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "jobRef", "type", "setting", "location", "collectedAt", "phase"],
+        "properties": {
+          "id": { "type": "string" },
+          "jobRef": { "type": "string" },
+          "type": { "enum": ["air-spore-trap", "air-culturable-impaction", "tape-lift", "swab", "bulk", "dust"] },
+          "setting": { "enum": ["indoor", "outdoor"] },
+          "location": { "type": "string" },
+          "collectedAt": { "type": "string", "description": "ISO 8601 with offset, as recorded." },
+          "phase": { "enum": ["before", "during", "after", "unlabelled"] },
+          "device": { "type": "string" },
+          "flowLpm": { "type": "number" },
+          "durationMin": { "type": "number" },
+          "volumeL": { "type": "number" },
+          "flowCheck": { "type": "object", "properties": { "pre": { "type": "number" }, "post": { "type": "number" } } },
+          "conditions": {
+            "type": "object",
+            "properties": {
+              "hvacOperating": { "type": "boolean" },
+              "doorsWindows": { "type": "string" },
+              "activityNearSampler": { "type": "string" },
+              "airFiltrationRunning": { "type": "boolean" },
+              "temperatureC": { "type": "number" },
+              "weather": { "type": "string" }
+            }
+          },
+          "chainOfCustody": {
+            "type": "object",
+            "properties": {
+              "collector": { "type": "string" },
+              "relinquishedAt": { "type": "string" },
+              "receivedByLab": { "type": "string" },
+              "receivedAt": { "type": "string" }
+            }
+          },
+          "lab": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "accreditationBody": { "type": "string" },
+              "accreditationNumber": { "type": "string" },
+              "methodAccredited": { "enum": ["yes", "no", "unknown"] },
+              "labSampleId": { "type": "string" },
+              "analysisMethod": { "type": "string" }
+            }
+          },
+          "results": {
+            "type": "object",
+            "properties": {
+              "taxa": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name"],
+                  "properties": { "name": { "type": "string" }, "rawCount": { "type": "number" }, "concentration": { "type": "number" }, "unit": { "type": "string" } }
+                }
+              }
+            }
+          },
+          "sourceRecordRefs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "knownUnknowns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "sampleId", "location", "field", "kind", "fact", "knownKnownId"],
+        "properties": {
+          "code": { "type": "string" },
+          "sampleId": { "type": "string" },
+          "location": { "type": "string" },
+          "field": { "type": "string" },
+          "kind": { "enum": ["not-recorded", "cannot-verify", "not-comparable", "needs-explanation"] },
+          "fact": { "type": "string" },
+          "knownKnownId": { "type": "string" }
+        }
+      }
+    },
+    "statistics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "sampleId", "comparedWith", "formula", "value"],
+        "properties": {
+          "kind": { "enum": ["indoor-outdoor-ratio", "rank-order"] },
+          "sampleId": { "type": "string" },
+          "comparedWith": { "type": "string" },
+          "formula": { "type": "string" },
+          "value": { "type": ["number", "null"] },
+          "inputs": { "type": "object" },
+          "sharedTaxa": { "type": "integer" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "knownKnowns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "statement", "source"],
+        "properties": {
+          "id": { "type": "string" },
+          "statement": { "type": "string" },
+          "source": {
+            "type": "object",
+            "required": ["kind", "title", "accessed"],
+            "properties": {
+              "kind": { "enum": ["published", "derivation"] },
+              "title": { "type": "string" },
+              "url": { "type": "string" },
+              "section": { "type": "string" },
+              "accessed": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

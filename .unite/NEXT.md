@@ -10,3 +10,4 @@
 8. Mailtrap replaces Resend, with fake-mailbox tests. (in progress on branch `uni-3890-door-mailtrap`, UNI-3890; live sending stays blocked until a Mailtrap token and verified sender exist)
 9. Evidence files out of Postgres rows (`Record.fileData`) into private object storage.
 10. Door calls the engine (architect decision first).
+11. (IN PROGRESS on uni-3607-evidence-integrity) Evidence integrity engine slice: sample record, 16 sourced checks producing known unknowns, descriptive statistics, open JSON/CSV export with schema (PM-97). Next: Prisma Sample model + routes with cross-tenant 404 tests, wire the sampling chart and report section 6 (PM-33, PM-34) to real samples, document-to-fields extraction with confidence. Decision for Phill: does the engine move into RestoreAssist (UNI-3607) or a shared package?
