@@ -35,6 +35,12 @@ export type LabDetails = {
 
 export type TaxonResult = { name: string; rawCount?: number; concentration?: number; unit?: string }
 
+export type SampleResults = {
+  taxa?: TaxonResult[]
+  /** Share of the spore-trap trace the analyst read, from 0 to 1 (for example 0.25 for a quarter of the trace). As stated by the lab; never assumed. */
+  analysedFraction?: number
+}
+
 export type Sample = {
   id: string
   jobRef: string
@@ -52,7 +58,7 @@ export type Sample = {
   conditions?: SampleConditions
   chainOfCustody?: ChainOfCustody
   lab?: LabDetails
-  results?: { taxa?: TaxonResult[] }
+  results?: SampleResults
   /** Record refs (worksheet, lab report, chain-of-custody form) this sample was read from. */
   sourceRecordRefs?: string[]
 }
@@ -61,6 +67,8 @@ export type IntegrityJob = {
   ref: string
   /** YYYY-MM-DD */
   incidentDate?: string
+  /** When the business was first told of the incident. YYYY-MM-DD or ISO 8601. */
+  notificationDate?: string
   remediationStart?: string
   worksCompleteAt?: string
   address?: string

@@ -19,6 +19,8 @@ pass or fail. No numeric health-based guideline values exist for airborne mould 
 | `samples` | Each sample as recorded: method, location, time, phase, flow, time, volume, flow checks, conditions, chain of custody, laboratory and results by taxon. |
 | `knownUnknowns` | One entry per thing the record does not show, cannot verify or makes non-comparable. Each cites the known-known it rests on. |
 | `statistics` | Descriptive numbers with their inputs and formula: indoor/outdoor total ratio and Spearman rank order of shared taxa against each same-day, same-method outdoor sample. |
+| `chronology` | Every record (samples, plus any readings, photos, work records and documents supplied) placed against the job's incident, notification, work start and work completion dates, in one of six classes: pre-incident, post-incident-pre-works, during-works, post-works, cannot-place (with the reason) or undated. Sequence problems are listed as known unknowns. Order only: it never says what caused anything. |
+| `uncertainty` | Every raw count, air concentration and indoor/outdoor rate ratio with its exact 95% interval, or a note saying why it is not calculated. A value never appears without one or the other. |
 | `knownKnowns` | The library: each fact with its source, section and the date it was read. |
 
 ## Known-unknown kinds
@@ -55,3 +57,14 @@ same inputs always produce the same output. The checks are fixed code, not AI.
 
 The engine code is in `lib/integrity/` and has no framework or database imports, so it can move into
 the RestoreAssist engine (UNI-3607) unchanged.
+
+## Uncertainty methods
+
+- Raw counts: exact (Garwood) Poisson 95% interval (KK-POISSON-INTERVAL).
+- Concentration: raw count divided by (share of the sample counted x volume in cubic metres), with the count interval divided by the same amount. The share of a spore-trap trace read must be stated by the lab (`results.analysedFraction`); it is never assumed. A culturable plate counts as the whole sample, and positive-hole correction is not applied. Only counting uncertainty is included: flow, volume and collection-efficiency errors are not.
+- Indoor/outdoor rate ratio: exact conditional (Clopper-Pearson) interval for the ratio of two Poisson rates (KK-RATE-RATIO-INTERVAL). Not calculated across methods or days. When the outdoor count is zero there is no single value and no finite upper bound, and the note says so.
+
+## Changelog
+
+- 0.2.0 (18/12/2026): adds `chronology` and `uncertainty`, `job.notificationDate` and `samples[].results.analysedFraction`. Known-knowns library 2026-12-18.1 adds KK-CHRONOLOGY-ANCHORS, KK-BASELINE, KK-POISSON-INTERVAL and KK-RATE-RATIO-INTERVAL.
+- 0.1.0 (17/12/2026): first version: samples, known unknowns, descriptive statistics and the known-knowns library.
