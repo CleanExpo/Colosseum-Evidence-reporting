@@ -76,3 +76,14 @@ test('the published JSON schema lists every top-level export field and allows no
   assert.deepEqual(Object.keys(ex).sort(), Object.keys(schema.properties).sort())
   for (const k of schema.required) assert.ok(k in ex, k)
 })
+
+test('the export carries the timeline and every number with its interval or a reason (schema 0.2.0)', () => {
+  assert.equal(EXPORT_SCHEMA_VERSION, '0.2.0')
+  const withFraction = (s) => ({ ...s, results: { ...s.results, analysedFraction: 1 } })
+  const ex = buildOpenExport({ ...job, notificationDate: '2026-11-09' }, [withFraction(indoor), withFraction(outdoorS)], { ...opts, otherRecords: [{ id: 'P-1', kind: 'photo', label: 'Fictional photo', at: '2026-11-13T10:00:00+10:00' }] })
+  assert.equal(ex.job.notificationDate, '2026-11-09')
+  assert.deepEqual(ex.chronology.entries.map(e => e.recordId).sort(), ['P-1', 'S-IN', 'S-OUT'])
+  assert.equal(ex.chronology.entries.find(e => e.recordId === 'P-1').class, 'during-works')
+  assert.ok(ex.uncertainty.some(u => u.kind === 'indoor-outdoor-rate-ratio' && u.value === 0.5))
+  for (const u of ex.uncertainty) assert.ok(u.interval95 != null || u.note, `${u.kind} ${u.sampleId}`)
+})

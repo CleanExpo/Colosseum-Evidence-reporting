@@ -5,9 +5,9 @@
   "description": "Neutral evidence data: samples as recorded, known unknowns, descriptive statistics and the sourced known knowns they were checked against. No verdict, score or conclusion fields.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "notice", "generatedAt", "knownKnownsVersion", "job", "samples", "knownUnknowns", "statistics", "knownKnowns"],
+  "required": ["schemaVersion", "notice", "generatedAt", "knownKnownsVersion", "job", "samples", "knownUnknowns", "statistics", "chronology", "uncertainty", "knownKnowns"],
   "properties": {
-    "schemaVersion": { "type": "string", "const": "0.1.0" },
+    "schemaVersion": { "type": "string", "const": "0.2.0" },
     "notice": { "type": "string" },
     "generatedAt": { "type": "string", "format": "date-time" },
     "knownKnownsVersion": { "type": "string" },
@@ -18,6 +18,7 @@
       "properties": {
         "ref": { "type": "string" },
         "incidentDate": { "type": "string" },
+        "notificationDate": { "type": "string" },
         "remediationStart": { "type": "string" },
         "worksCompleteAt": { "type": "string" },
         "address": { "type": "string", "description": "Only present when the user chose to include identifying details." },
@@ -83,7 +84,8 @@
                   "required": ["name"],
                   "properties": { "name": { "type": "string" }, "rawCount": { "type": "number" }, "concentration": { "type": "number" }, "unit": { "type": "string" } }
                 }
-              }
+              },
+              "analysedFraction": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "Share of the spore-trap trace the lab read, as stated by the lab." }
             }
           },
           "sourceRecordRefs": { "type": "array", "items": { "type": "string" } }
@@ -120,6 +122,100 @@
           "value": { "type": ["number", "null"] },
           "inputs": { "type": "object" },
           "sharedTaxa": { "type": "integer" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "chronology": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Every record placed against the job's recorded dates. Order only: no cause and no finding.",
+      "required": ["jobRef", "notice", "anchors", "entries", "counts", "knownUnknowns"],
+      "properties": {
+        "jobRef": { "type": "string" },
+        "notice": { "type": "string" },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "at"],
+            "properties": { "name": { "enum": ["incident", "notification", "works-start", "works-complete"] }, "at": { "type": ["string", "null"] } }
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["recordId", "kind", "label", "at", "day", "class"],
+            "properties": {
+              "recordId": { "type": "string" },
+              "kind": { "enum": ["sample", "reading", "photo", "work", "document"] },
+              "label": { "type": "string" },
+              "at": { "type": ["string", "null"] },
+              "day": { "type": ["string", "null"] },
+              "class": { "enum": ["pre-incident", "post-incident-pre-works", "during-works", "post-works", "undated", "cannot-place"] },
+              "reason": { "type": "string" }
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pre-incident", "post-incident-pre-works", "during-works", "post-works", "undated", "cannot-place"],
+          "properties": {
+            "pre-incident": { "type": "integer" },
+            "post-incident-pre-works": { "type": "integer" },
+            "during-works": { "type": "integer" },
+            "post-works": { "type": "integer" },
+            "undated": { "type": "integer" },
+            "cannot-place": { "type": "integer" }
+          }
+        },
+        "knownUnknowns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "recordId", "kind", "fact", "knownKnownId"],
+            "properties": {
+              "code": { "type": "string" },
+              "recordId": { "type": "string" },
+              "kind": { "enum": ["not-recorded", "cannot-verify", "not-comparable", "needs-explanation"] },
+              "fact": { "type": "string" },
+              "knownKnownId": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "uncertainty": {
+      "type": "array",
+      "description": "Every count, concentration and indoor/outdoor rate ratio with its exact 95% interval, or a note saying why it is not calculated. A value is never given without one or the other.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "sampleId", "unit", "value", "interval95", "formula", "method", "inputs"],
+        "properties": {
+          "kind": { "enum": ["count", "concentration", "indoor-outdoor-rate-ratio"] },
+          "sampleId": { "type": "string" },
+          "comparedWith": { "type": "string" },
+          "taxon": { "type": "string" },
+          "unit": { "type": "string" },
+          "value": { "type": ["number", "null"] },
+          "interval95": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["lower", "upper"],
+            "properties": {
+              "lower": { "type": "number" },
+              "upper": { "type": ["number", "null"], "description": "Null means no finite upper bound; the note says why." }
+            }
+          },
+          "formula": { "type": "string" },
+          "method": { "type": "string" },
+          "inputs": { "type": "object" },
           "note": { "type": "string" }
         }
       }

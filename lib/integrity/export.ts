@@ -5,11 +5,18 @@ import { runChecks, type KnownUnknown } from './checks'
 import { KNOWN_KNOWNS, KNOWN_KNOWNS_VERSION } from './known-knowns'
 import { isAirSample, recordedDay, type IntegrityJob, type Sample } from './sample'
 import { indoorOutdoorRatio, spearmanRankOrder } from './stats'
+import { buildChronology, samplesToRecords, type ChronologyRecord } from './chronology'
+import { uncertaintyForSamples } from './uncertainty'
 
-export const EXPORT_SCHEMA_VERSION = '0.1.0'
+export const EXPORT_SCHEMA_VERSION = '0.2.0'
 export const EXPORT_NOTICE = 'Neutral evidence data from Colosseum. It records what was supplied, where it came from, and what is not recorded or cannot be checked. It is not a health, safety or remediation finding, and it gives no pass or fail.'
 
-export type ExportOptions = { generatedAt: string; includeIdentifyingDetails?: boolean }
+export type ExportOptions = {
+  generatedAt: string
+  includeIdentifyingDetails?: boolean
+  /** Readings, photos, work records and documents to place on the timeline alongside the samples. */
+  otherRecords?: ChronologyRecord[]
+}
 
 export function buildOpenExport(job: IntegrityJob, samples: Sample[], opts: ExportOptions) {
   const ordered = [...samples].sort((a, b) => a.id.localeCompare(b.id)).map(s => structuredClone(s))
@@ -30,6 +37,7 @@ export function buildOpenExport(job: IntegrityJob, samples: Sample[], opts: Expo
     job: {
       ref: job.ref,
       incidentDate: job.incidentDate,
+      notificationDate: job.notificationDate,
       remediationStart: job.remediationStart,
       worksCompleteAt: job.worksCompleteAt,
       ...(opts.includeIdentifyingDetails ? { address: job.address, client: job.client } : {}),
@@ -37,6 +45,8 @@ export function buildOpenExport(job: IntegrityJob, samples: Sample[], opts: Expo
     samples: ordered,
     knownUnknowns,
     statistics: JSON.parse(JSON.stringify(statistics)) as Array<Record<string, unknown>>,
+    chronology: JSON.parse(JSON.stringify(buildChronology(job, [...samplesToRecords(ordered), ...(opts.otherRecords ?? [])]))) as ReturnType<typeof buildChronology>,
+    uncertainty: JSON.parse(JSON.stringify(uncertaintyForSamples(ordered))) as ReturnType<typeof uncertaintyForSamples>,
     knownKnowns: KNOWN_KNOWNS,
   }
 }
