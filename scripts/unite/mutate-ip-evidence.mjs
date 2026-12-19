@@ -23,11 +23,13 @@ function runTests(scriptSrc, schemaSrc) {
     mkdirSync(join(dir, 'ip-evidence'))
     writeFileSync(join(dir, 'scripts', 'check-ip-evidence.mjs'), scriptSrc)
     writeFileSync(join(dir, 'ip-evidence', 'schema.json'), schemaSrc)
-    const r = spawnSync(process.execPath, ['--test', TESTS], {
+    const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', TESTS], {
       encoding: 'utf8',
       env: { ...process.env, IP_EVIDENCE_SCRIPT: join(dir, 'scripts', 'check-ip-evidence.mjs') },
       timeout: 120_000
     })
+    // The counts are read from TAP output, requested explicitly: Node 24 defaults to the spec reporter
+    // even when stdout is not a terminal, and a count that cannot be read must fail the control.
     const fail = Number((r.stdout.match(/^# fail (\d+)/m) || [])[1] ?? NaN)
     const pass = Number((r.stdout.match(/^# pass (\d+)/m) || [])[1] ?? NaN)
     return { code: r.status, pass, fail }
