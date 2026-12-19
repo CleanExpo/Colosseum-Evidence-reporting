@@ -20,6 +20,7 @@ Read these files at start, and append to them as you work:
 - Price (founder ruling): A$660 per report standalone, A$440 for paying RestoreAssist customers. That buys the first finalised report plus five revisions. The A$99-for-50 credit pack is retired.
 - Email goes through Mailtrap. AI goes through Claude on the Max-plan API credits, read from 1Password at run time. Never a Max login or OAuth token in the product.
 - No real case data in tests. Fictional cases only.
+- IP evidence comes from primary sources only. Anything an AI model states from memory is a lead, not evidence, and cannot enter ip-evidence/. `npm run check:ip-evidence` enforces this in CI.
 
 ## How to check your work
 
@@ -28,4 +29,5 @@ Read these files at start, and append to them as you work:
 - `npm ci` works without `DATABASE_URL`; commands that touch a database (migrate, seed, the app) still need it.
 - `npm run test:harness` checks that the integration harness refuses a real database.
 - CI (`.github/workflows/ci.yml`) runs typecheck, build, integration tests and the smoke test on every push.
+- `npm run test:ip-evidence` runs the primary-source gate's tests and the mutation check that proves each rule's test can fail.
 - `REVIEW.md` holds the review rules for this repo.

@@ -20,3 +20,7 @@ Run in a separate worktree; each source file restored byte for byte afterwards. 
 | Read a file by ref without the organisation | app/api/files/[ref]/route.ts | tenant-isolation | KILLED (4 pass, 1 fail) |
 | Skip the Stripe event replay check | app/api/billing/webhook/route.ts | billing-webhook | KILLED (7 pass, 1 fail) |
 | Refund without claiming the paid status | lib/server/billing.ts | refunds | KILLED (4 pass, 1 fail) |
+
+## UNI-4120 primary-source gate (branch uni-4120-primary-source-gate)
+
+`node scripts/unite/mutate-ip-evidence.mjs` copies the check into a temporary folder, switches one rule off at a time and runs `tests/unit/ip-evidence-check.test.mjs` against the copy. Control (no mutation) passes first. Local run, 19/12/2026: 27 mutations, 27 killed, 0 survived. CI runs the same script on every push.

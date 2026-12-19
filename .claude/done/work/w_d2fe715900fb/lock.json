@@ -1,0 +1,10 @@
+{
+  "schema": "done/1",
+  "work_id": "w_d2fe715900fb",
+  "contract_digest": "eba05f885c038a59e4c3143df478c88259cf9e21c3a720649b91ede22d26f818",
+  "baseline_head": "1b7b48e2fa764231c280d0dc19697ade5d9b9701",
+  "identity_key": "uni-4120-primary-source-gate@/home/claude/colosseum-evidence-reporting/.git",
+  "locked_at_utc": "2026-12-19T05:53:12Z",
+  "criteria_count": 5,
+  "recipe_pins": {}
+}

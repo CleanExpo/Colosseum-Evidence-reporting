@@ -1,0 +1,204 @@
+// Tests for the primary-source gate (UNI-4120). Each test plants one bad case in a throwaway store and
+// proves scripts/check-ip-evidence.mjs exits non-zero and names the reason. All data is fictional.
+//
+// IP_EVIDENCE_SCRIPT points the tests at another copy of the script. scripts/unite/mutate-ip-evidence.mjs
+// uses it to switch each rule off in turn and prove these tests then fail.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url))
+const SCRIPT = process.env.IP_EVIDENCE_SCRIPT || join(ROOT, 'scripts', 'check-ip-evidence.mjs')
+
+function goodItem(over = {}) {
+  const base = {
+    id: 'fx-good-item',
+    topic: 'fx-topic',
+    kind: 'finding',
+    statement: 'Fictional fixture: an invented finding that a made-up wall dried in four days under made-up conditions.',
+    source: {
+      type: 'doi',
+      id: '10.5555/fx-test-0001',
+      url: 'https://doi.org/10.5555/fx-test-0001',
+      title: 'Fictional test paper',
+      year: 2024,
+      access: 'open'
+    },
+    in_model_baseline: false,
+    verified_by: 'fixture',
+    verified_at: '2026-12-01'
+  }
+  return { ...base, ...over, source: { ...base.source, ...(over.source || {}) } }
+}
+
+// files: { 'relative/path': object-or-string }. Returns { code, out }.
+function runOn(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'ip-evidence-'))
+  try {
+    for (const [rel, body] of Object.entries(files)) {
+      const p = join(dir, rel)
+      mkdirSync(dirname(p), { recursive: true })
+      writeFileSync(p, typeof body === 'string' ? body : JSON.stringify(body, null, 2))
+    }
+    const r = spawnSync(process.execPath, [SCRIPT, '--root', dir], { encoding: 'utf8' })
+    return { code: r.status, out: `${r.stdout}\n${r.stderr}` }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const at = (item, folder = '_fixtures/fx-topic') => ({ [`${folder}/${item.id}.json`]: item })
+
+function expectFail(files, reason) {
+  const { code, out } = runOn(files)
+  assert.equal(code, 1, `expected exit 1, got ${code}\n${out}`)
+  assert.match(out, reason, `exit 1, but not for the planted reason\n${out}`)
+}
+
+// ---------- the good case ----------
+
+test('a good fictional store passes and is counted', () => {
+  const a = goodItem()
+  const b = goodItem({ id: 'fx-second', in_model_baseline: true, statement: 'Fictional fixture: a second invented finding about made-up air movement in a made-up room.' })
+  const { code, out } = runOn({ ...at(a), ...at(b), 'README.md': '# fictional store\n' })
+  assert.equal(code, 0, out)
+  assert.match(out, /2 item\(s\): 0 real, 2 fictional fixture/)
+  assert.match(out, /_fixtures\/fx-topic\s+2\s+1/)
+})
+
+test('the committed store passes', () => {
+  const r = spawnSync(process.execPath, [SCRIPT, '--root', join(ROOT, 'ip-evidence')], { encoding: 'utf8' })
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
+})
+
+test('an empty store is not a pass (exit 2)', () => {
+  const { code, out } = runOn({ 'README.md': '# empty\n' })
+  assert.equal(code, 2, out)
+  assert.match(out, /zero items/)
+})
+
+// ---------- source type ----------
+
+test('missing source.type fails', () => {
+  const item = goodItem()
+  delete item.source.type
+  expectFail(at(item), /source\.type is missing/)
+})
+
+for (const t of ['model', 'llm', 'memory', 'LLM']) {
+  test(`source.type "${t}" fails as a lead, not evidence`, () => {
+    expectFail(at(goodItem({ source: { type: t } })), /is an AI model or memory; that is a lead, not evidence/)
+  })
+}
+
+// ---------- schema ----------
+
+test('a required field missing fails', () => {
+  const item = goodItem()
+  delete item.kind
+  expectFail(at(item), /kind: required field missing/)
+})
+
+test('a kind outside the list fails', () => {
+  expectFail(at(goodItem({ kind: 'opinion' })), /kind: "opinion" is not one of/)
+})
+
+test('an extra field fails', () => {
+  expectFail(at(goodItem({ notes: 'the model said so' })), /notes: field not allowed/)
+})
+
+test('a wrong type fails', () => {
+  expectFail(at(goodItem({ source: { year: '2024' } })), /source\.year: expected integer, got string/)
+})
+
+test('a malformed date fails the schema pattern', () => {
+  expectFail(at(goodItem({ verified_at: '19/12/2026' })), /verified_at: "19\/12\/2026" does not match/)
+})
+
+test('an impossible date fails', () => {
+  expectFail(at(goodItem({ verified_at: '2026-02-30' })), /is not a real date/)
+})
+
+test('a future verification date fails', () => {
+  expectFail(at(goodItem({ verified_at: '2099-01-01' })), /is in the future/)
+})
+
+// ---------- identifiers ----------
+
+test('a badly formed DOI fails', () => {
+  expectFail(at(goodItem({ source: { id: 'doi:10.55/x', url: 'https://doi.org/doi:10.55/x' } })), /not a well-formed DOI/)
+})
+
+test('a DOI url that does not resolve the DOI fails', () => {
+  expectFail(at(goodItem({ source: { url: 'https://example.org/paper' } })), /source\.url must be https:\/\/doi\.org\//)
+})
+
+test('a PMID that is not digits fails', () => {
+  expectFail(at(goodItem({ source: { type: 'pmid', id: 'PMC12345', url: 'https://pubmed.ncbi.nlm.nih.gov/PMC12345/' } })), /is not a PMID/)
+})
+
+test('a PMID with a url elsewhere fails', () => {
+  expectFail(at(goodItem({ source: { type: 'pmid', id: '12345', url: 'https://example.org/12345' } })), /source\.url must be https:\/\/pubmed/)
+})
+
+test('a patent number without a kind code fails', () => {
+  expectFail(at(goodItem({ source: { type: 'patent', id: 'patent 123', url: 'https://example.org/p' } })), /not a patent number/)
+})
+
+test('an own-job-record named by a person and street fails', () => {
+  expectFail(at(goodItem({ source: { type: 'own-job-record', id: 'Fictional Person, 1 Fake St', url: null } })), /must be a job ID/)
+})
+
+test('an own-job-record with a url fails', () => {
+  expectFail(at(goodItem({ source: { type: 'own-job-record', id: 'JOB-FX-0009', url: 'https://example.org/job' } })), /must be absent or null for an own-job-record/)
+})
+
+test('a published source with no url fails', () => {
+  expectFail(at(goodItem({ source: { type: 'gov-report', id: 'FX-REPORT-1', url: null } })), /source\.url is required for a gov-report source/)
+})
+
+// ---------- copied text, duplicates, banned text ----------
+
+test('a statement over 400 characters fails', () => {
+  expectFail(at(goodItem({ statement: 'Fictional fixture: ' + 'x'.repeat(390) })), /statement: 409 characters, limit 400/)
+})
+
+test('two items with the same source and the same statement fail as duplicates', () => {
+  const a = goodItem()
+  const b = goodItem({ id: 'fx-copy', statement: a.statement.toUpperCase().replace(/:/g, ' -') })
+  expectFail({ ...at(a), ...at(b) }, /duplicate of _fixtures\/fx-topic\/fx-(good-item|copy)\.json \(same source id and statement\)/)
+})
+
+test('an item naming the standards body fails', () => {
+  expectFail(at(goodItem({ statement: 'Fictional fixture: an invented line that says the IICRC wrote something about drying.' })), /standards body named/)
+})
+
+test('any file naming a standard number fails', () => {
+  expectFail({ ...at(goodItem()), 'README.md': 'Notes copied from S520 section 9.\n' }, /README\.md: standard number named/)
+})
+
+// ---------- placement ----------
+
+test('a file name that does not match the id fails', () => {
+  expectFail({ '_fixtures/fx-topic/fx-other-name.json': goodItem() }, /file is named fx-other-name\.json but id is "fx-good-item"/)
+})
+
+test('a topic that does not match its folder fails', () => {
+  expectFail(at(goodItem({ topic: 'fx-elsewhere' })), /does not match its folder "fx-topic"/)
+})
+
+test('a fixture without the fx- prefix fails', () => {
+  expectFail(at(goodItem({ id: 'real-looking-id' })), /fixture id "real-looking-id" must start with "fx-"/)
+})
+
+test('a fictional fx- item outside _fixtures fails', () => {
+  expectFail(at(goodItem(), 'fx-topic'), /starts with "fx-" but sits outside _fixtures/)
+})
+
+test('a stray file in the store fails', () => {
+  expectFail({ ...at(goodItem()), 'fx-topic/notes.txt': 'fictional notes\n' }, /unexpected file/)
+})

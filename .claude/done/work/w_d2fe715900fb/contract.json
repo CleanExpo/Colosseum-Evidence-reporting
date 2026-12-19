@@ -1,0 +1,46 @@
+{
+  "schema": "done/1",
+  "work_id": "w_d2fe715900fb",
+  "version": 1,
+  "supersedes": null,
+  "goal": "UNI-4120: primary-source gate for IP evidence enforced by npm run check:ip-evidence in CI, with tests proven able to fail",
+  "created_at_utc": "2026-12-19T05:53:11Z",
+  "identity_key": "uni-4120-primary-source-gate@/home/claude/colosseum-evidence-reporting/.git",
+  "baseline_observed": {
+    "head": "1b7b48e2fa764231c280d0dc19697ade5d9b9701",
+    "branch": "uni-4120-primary-source-gate",
+    "dirty_count": 0
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "npm run check:ip-evidence exits 0 on the committed store",
+      "recipe": "npm run check:ip-evidence",
+      "timeout": 120
+    },
+    {
+      "id": "C2",
+      "text": "the ip-evidence tests pass",
+      "recipe": "node --test tests/unit/ip-evidence-check.test.mjs",
+      "timeout": 300
+    },
+    {
+      "id": "C3",
+      "text": "every rule's test fails when that rule is removed (mutation run)",
+      "recipe": "node scripts/unite/mutate-ip-evidence.mjs",
+      "timeout": 900
+    },
+    {
+      "id": "C4",
+      "text": "CLAUDE.md carries the primary-source rule",
+      "recipe": "grep -q 'IP evidence comes from primary sources only' CLAUDE.md",
+      "timeout": 30
+    },
+    {
+      "id": "C5",
+      "text": "ci.yml runs check:ip-evidence as its own step",
+      "recipe": "grep -q 'npm run check:ip-evidence' .github/workflows/ci.yml",
+      "timeout": 30
+    }
+  ]
+}
