@@ -29,7 +29,10 @@ function goodItem(over = {}) {
       access: 'open'
     },
     in_model_baseline: false,
-    verified_by: 'fixture',
+    verified_by: [
+      { family: 'claude', model: 'claude-opus-5-5', at: '2026-12-01' },
+      { family: 'gpt', model: 'fixture-gpt-model', at: '2026-12-01' }
+    ],
     verified_at: '2026-12-01'
   }
   return { ...base, ...over, source: { ...base.source, ...(over.source || {}) } }
@@ -201,4 +204,59 @@ test('a fictional fx- item outside _fixtures fails', () => {
 
 test('a stray file in the store fails', () => {
   expectFail({ ...at(goodItem()), 'fx-topic/notes.txt': 'fictional notes\n' }, /unexpected file/)
+})
+
+// ---------- cross-check by more than one model family (Phill, 19/12/2026) ----------
+
+const by = (...fams) => fams.map(f => ({ family: f, model: `fixture-${f}-model`, at: '2026-12-01' }))
+
+test('Claude alone fails: one family', () => {
+  expectFail(at(goodItem({ verified_by: by('claude') })), /verified_by has 1 model family \(claude\); at least 2 distinct families/)
+})
+
+test('Claude twice fails: still one family, and no non-Claude family', () => {
+  expectFail(at(goodItem({ verified_by: by('claude', 'claude') })), /no non-Claude family/)
+})
+
+test('one non-Claude family alone fails', () => {
+  expectFail(at(goodItem({ verified_by: by('gpt') })), /verified_by has 1 model family \(gpt\)/)
+})
+
+test('two non-Claude families pass', () => {
+  const { code, out } = runOn(at(goodItem({ verified_by: by('gemini', 'grok') })))
+  assert.equal(code, 0, out)
+})
+
+test('a human reviewer alone passes', () => {
+  const { code, out } = runOn(at(goodItem({ verified_by: by('human') })))
+  assert.equal(code, 0, out)
+})
+
+test('Claude plus a human reviewer passes', () => {
+  const { code, out } = runOn(at(goodItem({ verified_by: by('claude', 'human') })))
+  assert.equal(code, 0, out)
+})
+
+test('the old single-string verified_by fails', () => {
+  expectFail(at(goodItem({ verified_by: 'fixture' })), /verified_by: expected array, got string/)
+})
+
+test('an empty verified_by fails', () => {
+  expectFail(at(goodItem({ verified_by: [] })), /verified_by: 0 entries, minimum 1/)
+})
+
+test('a family outside the list fails', () => {
+  expectFail(at(goodItem({ verified_by: [...by('claude'), { family: 'memory', model: 'x1', at: '2026-12-01' }] })), /verified_by\[1\]\.family: "memory" is not one of/)
+})
+
+test('a verifier entry without a date fails', () => {
+  expectFail(at(goodItem({ verified_by: [...by('claude'), { family: 'gpt', model: 'x1' }] })), /verified_by\[1\]\.at: required field missing/)
+})
+
+test('a verifier entry dated in the future fails', () => {
+  expectFail(at(goodItem({ verified_by: [...by('claude'), { family: 'gpt', model: 'x1', at: '2099-01-01' }] })), /verified_by\[1\]\.at "2099-01-01" is in the future/)
+})
+
+test('a verifier entry with an impossible date fails', () => {
+  expectFail(at(goodItem({ verified_by: [...by('claude'), { family: 'gpt', model: 'x1', at: '2026-13-01' }] })), /verified_by\[1\]\.at "2026-13-01" is not a real date/)
 })

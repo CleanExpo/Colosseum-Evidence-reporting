@@ -9,5 +9,6 @@ Anything a model states from memory is a lead, not evidence, and cannot enter th
 - `statement` is your own paraphrase, at most 400 characters. Never paste a passage.
 - An own-job-record source is an ID only (for example `JOB-2026-0042`): no names, no addresses, no URL.
 - Licensed standards text and standard numbers stay out of this folder entirely.
+- `verified_by` lists every check against the source as `{family, model, at}`. At least two distinct families (claude, gpt, grok, gemini), one of them not Claude, unless a `human` reviewer is listed.
 - `in_model_baseline: false` marks a gem: knowledge a general model does not carry. The check counts them per topic.
 - `_fixtures/` holds fictional items only (ids start `fx-`). Real items come from the pilot harvest.

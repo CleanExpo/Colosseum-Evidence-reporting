@@ -73,6 +73,11 @@ export function validateAgainstSchema(schema, value, path = '') {
     if (schema.minimum != null && value < schema.minimum) errs.push(`${at}: ${value} is below ${schema.minimum}`)
     if (schema.maximum != null && value > schema.maximum) errs.push(`${at}: ${value} is above ${schema.maximum}`)
   }
+  if (Array.isArray(value)) {
+    if (schema.minItems != null && value.length < schema.minItems) errs.push(`${at}: ${value.length} entries, minimum ${schema.minItems}`) // rule:schema-min-items
+    if (schema.maxItems != null && value.length > schema.maxItems) errs.push(`${at}: ${value.length} entries, maximum ${schema.maxItems}`)
+    if (schema.items) value.forEach((v, i) => errs.push(...validateAgainstSchema(schema.items, v, `${at}[${i}]`))) // rule:schema-items
+  }
   if (typeOf(value) === 'object') {
     for (const key of schema.required || []) {
       if (!(key in value)) errs.push(`${path ? path + '.' : ''}${key}: required field missing`) // rule:schema-required
@@ -135,6 +140,22 @@ export function checkItem(item, schema, where) {
     if (src.type && src.type !== 'own-job-record' && !hasUrl) errs.push(`source.url is required for a ${src.type} source`) // rule:url-required
     if (src.type === 'doi' && hasUrl && typeof src.id === 'string' && src.url !== `https://doi.org/${src.id}`) errs.push(`source.url must be https://doi.org/${src.id}`) // rule:doi-url
     if (src.type === 'pmid' && hasUrl && typeof src.id === 'string' && !new RegExp(`^https://pubmed\\.ncbi\\.nlm\\.nih\\.gov/${src.id}/?$`).test(src.url)) errs.push(`source.url must be https://pubmed.ncbi.nlm.nih.gov/${src.id}/`) // rule:pmid-url
+  }
+
+  // Cross-check by more than one model family (Phill, 19/12/2026): at least two distinct families and at
+  // least one that is not Claude, unless a human reviewer is one of the entries.
+  if (Array.isArray(item.verified_by)) {
+    const families = new Set(item.verified_by.map(v => v && typeof v === 'object' ? v.family : undefined).filter(f => typeof f === 'string'))
+    if (!families.has('human')) {
+      if (families.size < 2) errs.push(`verified_by has ${families.size} model family (${[...families].join(', ') || 'none'}); at least 2 distinct families are required unless a human reviewer is listed`) // rule:families-two
+      if (![...families].some(f => f !== 'claude')) errs.push('verified_by has no non-Claude family; one model family may not check its own work alone') // rule:families-non-claude
+    }
+    item.verified_by.forEach((v, i) => {
+      if (v && typeof v.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.at)) {
+        if (!isRealDate(v.at)) errs.push(`verified_by[${i}].at "${v.at}" is not a real date`) // rule:entry-date-real
+        else if (v.at > new Date().toISOString().slice(0, 10)) errs.push(`verified_by[${i}].at "${v.at}" is in the future`) // rule:entry-date-future
+      }
+    })
   }
 
   if (typeof item.verified_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.verified_at)) {

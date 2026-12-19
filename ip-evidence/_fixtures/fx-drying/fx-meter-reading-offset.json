@@ -18,6 +18,17 @@
     "uncertainty": null
   },
   "in_model_baseline": false,
-  "verified_by": "fixture",
+  "verified_by": [
+    {
+      "family": "gemini",
+      "model": "fixture-gemini-model",
+      "at": "2026-12-19"
+    },
+    {
+      "family": "grok",
+      "model": "fixture-grok-model",
+      "at": "2026-12-19"
+    }
+  ],
   "verified_at": "2026-12-19"
 }

@@ -12,6 +12,12 @@
     "access": "licensed"
   },
   "in_model_baseline": false,
-  "verified_by": "fixture",
+  "verified_by": [
+    {
+      "family": "human",
+      "model": "fixture-reviewer",
+      "at": "2026-12-19"
+    }
+  ],
   "verified_at": "2026-12-19"
 }

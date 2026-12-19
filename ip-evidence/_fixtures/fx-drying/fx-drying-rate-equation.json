@@ -18,6 +18,17 @@
     "uncertainty": "fictional: plus or minus 10 percent"
   },
   "in_model_baseline": true,
-  "verified_by": "fixture",
+  "verified_by": [
+    {
+      "family": "claude",
+      "model": "claude-opus-5-5",
+      "at": "2026-12-19"
+    },
+    {
+      "family": "gpt",
+      "model": "gpt-6.3-astra",
+      "at": "2026-12-19"
+    }
+  ],
   "verified_at": "2026-12-19"
 }
