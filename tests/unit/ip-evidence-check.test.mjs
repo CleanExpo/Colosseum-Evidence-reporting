@@ -28,6 +28,7 @@ function goodItem(over = {}) {
       year: 2024,
       access: 'open'
     },
+    jurisdiction: 'AU+NZ',
     in_model_baseline: false,
     verified_by: [
       { family: 'claude', model: 'claude-opus-5-5', at: '2026-12-01' },
@@ -259,4 +260,50 @@ test('a verifier entry dated in the future fails', () => {
 
 test('a verifier entry with an impossible date fails', () => {
   expectFail(at(goodItem({ verified_by: [...by('claude'), { family: 'gpt', model: 'x1', at: '2026-13-01' }] })), /verified_by\[1\]\.at "2026-13-01" is not a real date/)
+})
+
+// ---------- Australian and New Zealand jurisdiction (Phill, 19/12/2026) ----------
+
+test('an item with no jurisdiction fails', () => {
+  const item = goodItem()
+  delete item.jurisdiction
+  expectFail(at(item), /jurisdiction: required field missing/)
+})
+
+test('a jurisdiction outside AU, NZ, AU+NZ and international fails', () => {
+  expectFail(at(goodItem({ jurisdiction: 'US' })), /jurisdiction: "US" is not one of/)
+})
+
+test('an international item with no jurisdiction_note fails', () => {
+  expectFail(at(goodItem({ jurisdiction: 'international' })), /jurisdiction is "international" but jurisdiction_note is missing/)
+})
+
+test('an international item with a blank jurisdiction_note fails', () => {
+  expectFail(at(goodItem({ jurisdiction: 'international', jurisdiction_note: '            ' })), /jurisdiction_note is missing/)
+})
+
+test('an international item marked "not yet checked for AU/NZ" passes', () => {
+  const { code, out } = runOn(at(goodItem({ jurisdiction: 'international', jurisdiction_note: 'not yet checked for AU/NZ' })))
+  assert.equal(code, 0, out)
+})
+
+test('AU and NZ are counted separately per topic', () => {
+  const mk = (id, jurisdiction, extra = {}) => goodItem({ id, jurisdiction, statement: `Fictional fixture: invented statement number ${id} about a made-up drying job.`, ...extra })
+  const files = {
+    ...at(mk('fx-au-only', 'AU')),
+    ...at(mk('fx-nz-only', 'NZ')),
+    ...at(mk('fx-both', 'AU+NZ')),
+    ...at(mk('fx-both-two', 'AU+NZ')),
+    ...at(mk('fx-elsewhere', 'international', { jurisdiction_note: 'not yet checked for AU/NZ' }))
+  }
+  const { code, out } = runOn(files)
+  assert.equal(code, 0, out)
+  // columns: items, gems, AU, NZ, intl
+  assert.match(out, /_fixtures\/fx-topic\s+5\s+5\s+3\s+3\s+1\b/, out)
+})
+
+test('an NZ-only topic shows 0 for AU', () => {
+  const { code, out } = runOn(at(goodItem({ jurisdiction: 'NZ' })))
+  assert.equal(code, 0, out)
+  assert.match(out, /_fixtures\/fx-topic\s+1\s+1\s+0\s+1\s+0\b/, out)
 })

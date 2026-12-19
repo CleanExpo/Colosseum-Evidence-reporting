@@ -17,6 +17,8 @@
     "detection_limit": null,
     "uncertainty": "fictional: plus or minus 10 percent"
   },
+  "jurisdiction": "international",
+  "jurisdiction_note": "not yet checked for AU/NZ",
   "in_model_baseline": true,
   "verified_by": [
     {

@@ -17,6 +17,7 @@
     "detection_limit": "fictional: 0.5 percentage points",
     "uncertainty": null
   },
+  "jurisdiction": "AU+NZ",
   "in_model_baseline": false,
   "verified_by": [
     {

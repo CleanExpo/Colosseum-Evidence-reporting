@@ -142,6 +142,11 @@ export function checkItem(item, schema, where) {
     if (src.type === 'pmid' && hasUrl && typeof src.id === 'string' && !new RegExp(`^https://pubmed\\.ncbi\\.nlm\\.nih\\.gov/${src.id}/?$`).test(src.url)) errs.push(`source.url must be https://pubmed.ncbi.nlm.nih.gov/${src.id}/`) // rule:pmid-url
   }
 
+  // Australian and New Zealand first (Phill, 19/12/2026): a source from elsewhere must say how it applies here.
+  if (item.jurisdiction === 'international' && !(typeof item.jurisdiction_note === 'string' && item.jurisdiction_note.trim())) {
+    errs.push('jurisdiction is "international" but jurisdiction_note is missing: say how it applies in AU and NZ, or "not yet checked for AU/NZ"') // rule:intl-note
+  }
+
   // Cross-check by more than one model family (Phill, 19/12/2026): at least two distinct families and at
   // least one that is not Claude, unless a human reviewer is one of the entries.
   if (Array.isArray(item.verified_by)) {
@@ -207,7 +212,7 @@ export function checkStore(root, schemaPath = SCHEMA_PATH) {
       if (seen.has(key)) errors.push(`${rel}: duplicate of ${seen.get(key)} (same source id and statement)`) // rule:duplicate
       else seen.set(key, rel)
     }
-    items.push({ rel, topic: where.topic, fixture, gem: item && item.in_model_baseline === false })
+    items.push({ rel, topic: where.topic, fixture, gem: item && item.in_model_baseline === false, jurisdiction: item && item.jurisdiction })
   }
   return { errors, items }
 }
@@ -216,9 +221,14 @@ export function summarise(items) {
   const rows = new Map()
   for (const it of items) {
     const key = `${it.fixture ? '_fixtures/' : ''}${it.topic}`
-    const r = rows.get(key) || { items: 0, gems: 0 }
+    const r = rows.get(key) || { items: 0, gems: 0, au: 0, nz: 0, intl: 0 }
     r.items++
     if (it.gem) r.gems++
+    // AU and NZ count only what applies there. International items are counted apart: they apply only once
+    // their jurisdiction_note says how.
+    if (it.jurisdiction === 'AU' || it.jurisdiction === 'AU+NZ') r.au++
+    if (it.jurisdiction === 'NZ' || it.jurisdiction === 'AU+NZ') r.nz++
+    if (it.jurisdiction === 'international') r.intl++
     rows.set(key, r)
   }
   return rows
@@ -238,9 +248,9 @@ function main(argv) {
   const real = items.filter(x => !x.fixture)
   const fx = items.filter(x => x.fixture)
   console.log(`IP evidence store: ${basename(root)} (${items.length} item(s): ${real.length} real, ${fx.length} fictional fixture)`)
-  console.log('topic                              items   gems (not in model baseline)')
+  console.log('topic                              items   gems     AU     NZ   intl   (gems: not in model baseline)')
   for (const [topic, r] of [...summarise(items)].sort((a, b) => a[0].localeCompare(b[0]))) {
-    console.log(`${topic.padEnd(34)} ${String(r.items).padStart(5)} ${String(r.gems).padStart(6)}`)
+    console.log(`${topic.padEnd(34)} ${[r.items, r.gems, r.au, r.nz, r.intl].map((n, i) => String(n).padStart(i ? 6 : 5)).join(' ')}`)
   }
   console.log(`total real gems: ${real.filter(x => x.gem).length}`)
 

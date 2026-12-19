@@ -26,3 +26,5 @@ Run in a separate worktree; each source file restored byte for byte afterwards. 
 `node scripts/unite/mutate-ip-evidence.mjs` copies the check into a temporary folder, switches one rule off at a time and runs `tests/unit/ip-evidence-check.test.mjs` against the copy. Control (no mutation) passes first. Local run, 19/12/2026: 27 mutations, 27 killed, 0 survived (first commit). After the model-family rule: see the final run below. CI runs the same script on every push.
 
 Final local run with the model-family rule (Node 24): control 44 pass, 33 mutations, 33 killed, 0 survived. The 12 model-family tests all fail against the previous check (8f43f1b) and pass on this one.
+
+After the AU/NZ jurisdiction rule: control 51 pass, 34 mutations, 34 killed, 0 survived. The 7 jurisdiction tests all fail against the previous check (e2e4c13) and pass on this one.

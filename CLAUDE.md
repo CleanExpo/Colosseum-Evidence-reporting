@@ -20,7 +20,7 @@ Read these files at start, and append to them as you work:
 - Price (founder ruling): A$660 per report standalone, A$440 for paying RestoreAssist customers. That buys the first finalised report plus five revisions. The A$99-for-50 credit pack is retired.
 - Email goes through Mailtrap. AI goes through Claude on the Max-plan API credits, read from 1Password at run time. Never a Max login or OAuth token in the product.
 - No real case data in tests. Fictional cases only.
-- IP evidence comes from primary sources only. Anything an AI model states from memory is a lead, not evidence, and cannot enter ip-evidence/. Every item is cross-checked against its source by at least two distinct model families, one of them not Claude, unless a human reviewer is listed (`verified_by`). `npm run check:ip-evidence` enforces this in CI.
+- IP evidence comes from primary sources only. Anything an AI model states from memory is a lead, not evidence, and cannot enter ip-evidence/. Every item is cross-checked against its source by at least two distinct model families, one of them not Claude, unless a human reviewer is listed (`verified_by`). Every item states its `jurisdiction` (AU, NZ, AU+NZ, or international with a note on how it applies in AU and NZ). `npm run check:ip-evidence` enforces this in CI.
 
 ## How to check your work
 

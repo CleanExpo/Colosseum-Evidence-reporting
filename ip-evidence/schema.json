@@ -11,6 +11,7 @@
     "kind",
     "statement",
     "source",
+    "jurisdiction",
     "in_model_baseline",
     "verified_by",
     "verified_at"
@@ -129,6 +130,22 @@
           "maxLength": 200
         }
       }
+    },
+    "jurisdiction": {
+      "type": "string",
+      "enum": [
+        "AU",
+        "NZ",
+        "AU+NZ",
+        "international"
+      ],
+      "description": "Where the item applies. Colosseum is Australian and New Zealand; a user toggles between AU and NZ. AU counts for Australia only, NZ for New Zealand only, AU+NZ for both. international is a source from elsewhere and needs jurisdiction_note."
+    },
+    "jurisdiction_note": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 400,
+      "description": "Required when jurisdiction is international: how the item applies in AU and NZ, or \"not yet checked for AU/NZ\"."
     },
     "in_model_baseline": {
       "type": "boolean",
