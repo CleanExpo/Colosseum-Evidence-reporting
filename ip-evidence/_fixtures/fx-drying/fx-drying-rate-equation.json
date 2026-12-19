@@ -1,0 +1,36 @@
+{
+  "id": "fx-drying-rate-equation",
+  "topic": "fx-drying",
+  "kind": "equation",
+  "statement": "Fictional fixture: an invented drying-rate relation in which moisture loss per hour scales with the vapour pressure gap between the material surface and the room air.",
+  "source": {
+    "type": "doi",
+    "id": "10.5555/fx-colosseum-0001",
+    "url": "https://doi.org/10.5555/fx-colosseum-0001",
+    "title": "Fictional fixture paper on drying rates (not a real publication)",
+    "year": 2024,
+    "access": "open"
+  },
+  "quantitative": {
+    "equation": "rate = k * (p_surface - p_air)",
+    "units": "g/h",
+    "detection_limit": null,
+    "uncertainty": "fictional: plus or minus 10 percent"
+  },
+  "jurisdiction": "international",
+  "jurisdiction_note": "not yet checked for AU/NZ",
+  "in_model_baseline": true,
+  "verified_by": [
+    {
+      "family": "claude",
+      "model": "claude-opus-5-5",
+      "at": "2026-12-19"
+    },
+    {
+      "family": "gpt",
+      "model": "gpt-6.3-astra",
+      "at": "2026-12-19"
+    }
+  ],
+  "verified_at": "2026-12-19"
+}

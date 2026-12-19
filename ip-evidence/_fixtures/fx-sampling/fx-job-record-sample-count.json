@@ -1,0 +1,24 @@
+{
+  "id": "fx-job-record-sample-count",
+  "topic": "fx-sampling",
+  "kind": "finding",
+  "statement": "Fictional fixture: on an invented job, three surface samples were taken from one room and the record lists the time and location of each.",
+  "source": {
+    "type": "own-job-record",
+    "id": "JOB-FX-0001",
+    "url": null,
+    "title": "Fictional job record (no real case)",
+    "year": 2026,
+    "access": "licensed"
+  },
+  "jurisdiction": "NZ",
+  "in_model_baseline": false,
+  "verified_by": [
+    {
+      "family": "human",
+      "model": "fixture-reviewer",
+      "at": "2026-12-19"
+    }
+  ],
+  "verified_at": "2026-12-19"
+}

@@ -1,0 +1,35 @@
+{
+  "id": "fx-meter-reading-offset",
+  "topic": "fx-drying",
+  "kind": "parameter",
+  "statement": "Fictional fixture: an invented dataset in which a pin meter read 2 percentage points high on a made-up timber species compared with oven-dry results.",
+  "source": {
+    "type": "dataset",
+    "id": "fx-dataset-0002",
+    "url": "https://example.org/fx-dataset-0002",
+    "title": "Fictional fixture dataset of meter offsets (not real data)",
+    "year": 2025,
+    "access": "abstract"
+  },
+  "quantitative": {
+    "equation": null,
+    "units": "percentage points",
+    "detection_limit": "fictional: 0.5 percentage points",
+    "uncertainty": null
+  },
+  "jurisdiction": "AU+NZ",
+  "in_model_baseline": false,
+  "verified_by": [
+    {
+      "family": "gemini",
+      "model": "fixture-gemini-model",
+      "at": "2026-12-19"
+    },
+    {
+      "family": "grok",
+      "model": "fixture-grok-model",
+      "at": "2026-12-19"
+    }
+  ],
+  "verified_at": "2026-12-19"
+}
