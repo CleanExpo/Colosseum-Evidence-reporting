@@ -1,0 +1,307 @@
+{
+ "schema": "full-journey-audit/inventory/1",
+ "repo": "Colosseum-Evidence-reporting",
+ "apps": [
+  {
+   "app": ".",
+   "counts": {
+    "pages": 7,
+    "api_routes": 21,
+    "form_files": 4,
+    "placeholder_leads": 6,
+    "orphan_page_leads": 0,
+    "roles": 2,
+    "integrations": 3
+   },
+   "roles": [
+    "MEMBER",
+    "OWNER"
+   ],
+   "role_enums": {
+    "UserRole": [
+     "OWNER",
+     "MEMBER"
+    ]
+   },
+   "role_check_leads": [
+    "OWNER"
+   ],
+   "integrations": {
+    "stripe": [
+     "app/api/billing/webhook/route.ts",
+     "scripts/smoke-test.mjs",
+     "tests/integration/helpers.mjs",
+     "lib/server/billing.ts"
+    ],
+    "ai_llm": [
+     "lib/server/ai/anthropic.ts"
+    ],
+    "analytics": [
+     "app/layout.tsx"
+    ]
+   },
+   "pages": [
+    {
+     "route": "/",
+     "file": "app/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/app",
+     "file": "app/app/page.tsx",
+     "buttons": 1,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/dashboard/[[...slug]]",
+     "file": "app/dashboard/[[...slug]]/page.tsx",
+     "buttons": 1,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/forgot-password",
+     "file": "app/forgot-password/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/login",
+     "file": "app/login/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/register",
+     "file": "app/register/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/reset-password",
+     "file": "app/reset-password/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    }
+   ],
+   "api_routes": [
+    {
+     "route": "/api/account",
+     "file": "app/api/account/route.ts",
+     "methods": [
+      "DELETE",
+      "PATCH",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/account/activity",
+     "file": "app/api/account/activity/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/forgot-password",
+     "file": "app/api/auth/forgot-password/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/auth/login",
+     "file": "app/api/auth/login/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/auth/logout",
+     "file": "app/api/auth/logout/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/auth/me",
+     "file": "app/api/auth/me/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/register",
+     "file": "app/api/auth/register/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/auth/reset-password",
+     "file": "app/api/auth/reset-password/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/billing",
+     "file": "app/api/billing/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/billing/checkout",
+     "file": "app/api/billing/checkout/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/billing/confirm",
+     "file": "app/api/billing/confirm/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/billing/portal",
+     "file": "app/api/billing/portal/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/billing/webhook",
+     "file": "app/api/billing/webhook/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/files",
+     "file": "app/api/files/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/files/[ref]",
+     "file": "app/api/files/[ref]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/health",
+     "file": "app/api/health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/report-draft",
+     "file": "app/api/report-draft/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/reports/export",
+     "file": "app/api/reports/export/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/workspace",
+     "file": "app/api/workspace/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/workspace/ids",
+     "file": "app/api/workspace/ids/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/workspace/sync",
+     "file": "app/api/workspace/sync/route.ts",
+     "methods": [
+      "PUT"
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "file": "components/auth-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "components/marketing-site.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "components/account-security.tsx",
+     "forms": 2,
+     "onSubmit": 2,
+     "server_actions": 0
+    },
+    {
+     "file": "components/password-reset.tsx",
+     "forms": 2,
+     "onSubmit": 2,
+     "server_actions": 0
+    }
+   ],
+   "placeholder_leads": [
+    {
+     "file": "scripts/unite/check-test-results.mjs",
+     "line": 3,
+     "text": "// none skipped or failed, every known-defect TODO names a PM-<n> id that exists in .unite/PROMISES.md,"
+    },
+    {
+     "file": "scripts/unite/check-test-results.mjs",
+     "line": 22,
+     "text": "if (!id || !ids.has(id)) { console.error(`area ${a}: todo not tied to a promise-map row: ${t}`); bad++ }"
+    },
+    {
+     "file": "scripts/unite/check-test-results.mjs",
+     "line": 28,
+     "text": "console.log('test results ok', JSON.stringify(Object.fromEntries(areas.map(a => [a, { pass: r.areas[a].pass, todo: (r.areas[a].todos ?? [])."
+    },
+    {
+     "file": "scripts/unite/test-integration.mjs",
+     "line": 109,
+     "text": "const todos = [...r.stdout.matchAll(/^\\s*(?:not )?ok \\d+ - (.*?) # TODO(.*)$/gm)].map(m => `${m[1].trim()} | ${m[2].trim()}`)"
+    },
+    {
+     "file": "scripts/unite/test-integration.mjs",
+     "line": 110,
+     "text": "areas[area] = { pass: num('pass') - todos.length, fail: num('fail'), skip: num('skipped'), todo: num('todo'), todos, exit: r.status }"
+    },
+    {
+     "file": "scripts/unite/test-integration.mjs",
+     "line": 116,
+     "text": "console.log('\\nSummary:', JSON.stringify(Object.fromEntries(Object.entries(areas).map(([a, s]) => [a, `${s.pass} pass, ${s.fail} fail, ${s.s"
+    }
+   ]
+  }
+ ],
+ "note": "Leads only. Every page, API and form here must appear in a journey or be marked out-of-scope with a reason."
+}
