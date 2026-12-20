@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://colosseum.local/schemas/evidence-factory-export-1.0.0.json",
+  "title": "Colosseum evidence factory export",
+  "description": "Neutral evidence data. Each finding says whether the record is consistent with what the sampling method expects, departs from it, or cannot be determined from this evidence, and cites the published sources it rests on. No verdict, score or conclusion field exists. Produced by lib/evidence-factory/export.ts; tests/unit/evidence-factory.test.mjs keeps this file and the code in step.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "schemaVersion", "notice", "generatedAt", "libraryVersion", "jurisdiction", "job", "readingMeanings", "counts", "findings", "questions", "sources"],
+  "properties": {
+    "schema": { "const": "colosseum.evidence-factory.export" },
+    "schemaVersion": { "const": "1.0.0" },
+    "notice": { "type": "string", "description": "Plain statement of what the data is and is not." },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "libraryVersion": { "type": "string", "description": "Version of the atom and source library the evidence was read against." },
+    "jurisdiction": { "enum": ["AU", "NZ"] },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref"],
+      "description": "Job reference and dates only. Address and client are never exported.",
+      "properties": {
+        "ref": { "type": "string" },
+        "incidentDate": { "type": "string" },
+        "notificationDate": { "type": "string" },
+        "remediationStart": { "type": "string" },
+        "worksCompleteAt": { "type": "string" }
+      }
+    },
+    "readingMeanings": {
+      "type": "object",
+      "description": "What each reading value means, in plain words.",
+      "additionalProperties": { "type": "string" }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "consistent-with-method": { "type": "integer" },
+        "departs-from-method": { "type": "integer" },
+        "cannot-be-determined": { "type": "integer" },
+        "known-limitation": { "type": "integer" },
+        "notApplicable": { "type": "integer" }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "questions": { "type": "array", "items": { "$ref": "#/$defs/question" }, "description": "Missing evidence, most useful first: core atoms before supporting ones, then by how many findings the answer settles." },
+    "sources": { "type": "array", "items": { "$ref": "#/$defs/source" }, "description": "Every source cited by a finding, and no others." }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["atomId", "area", "title", "sampleId", "reading", "statement", "missingFacts", "mechanism", "verification", "citations"],
+      "properties": {
+        "atomId": { "type": "string", "pattern": "^[a-z][a-z-]*(\\.[a-z0-9][a-z0-9-]*)+@[1-9][0-9]*$" },
+        "area": { "enum": ["air-validity", "laboratory", "custody", "surface", "moisture", "interpretation"] },
+        "title": { "type": "string" },
+        "sampleId": { "type": ["string", "null"], "description": "Null for a job-level finding." },
+        "reading": { "enum": ["consistent-with-method", "departs-from-method", "cannot-be-determined", "known-limitation"] },
+        "statement": { "type": "string" },
+        "missingFacts": { "type": "array", "items": { "type": "string" } },
+        "mechanism": { "type": "string", "description": "Why this point matters, in Colosseum's own words." },
+        "verification": {
+          "type": "object",
+          "required": ["method", "criterion"],
+          "properties": { "method": { "type": "string" }, "criterion": { "type": "string" } }
+        },
+        "citations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["sourceId", "tier", "title", "publisher"],
+            "properties": {
+              "sourceId": { "type": "string" },
+              "tier": { "enum": ["government", "standard", "peer_reviewed", "accreditation_body", "professional_body", "derivation"] },
+              "title": { "type": "string" },
+              "publisher": { "type": "string" },
+              "url": { "type": "string" },
+              "doi": { "type": "string" },
+              "section": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fact", "question", "holder", "settles", "weight", "sampleIds", "atomIds"],
+      "properties": {
+        "fact": { "type": "string" },
+        "question": { "type": "string" },
+        "holder": { "enum": ["field technician", "laboratory", "assessor", "job record"] },
+        "unit": { "type": "string" },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "settles": { "type": "integer", "minimum": 1 },
+        "weight": { "enum": ["core", "supporting"] },
+        "sampleIds": { "type": "array", "items": { "type": "string" } },
+        "atomIds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["id", "title", "publisher", "tier", "jurisdictions", "retrieved", "via", "supports"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "publisher": { "type": "string" },
+        "year": { "type": "integer" },
+        "url": { "type": "string" },
+        "doi": { "type": "string" },
+        "pmid": { "type": "string" },
+        "tier": { "enum": ["government", "standard", "peer_reviewed", "accreditation_body"] },
+        "jurisdictions": { "type": "array", "items": { "enum": ["AU", "NZ"] } },
+        "retrieved": { "type": "string", "format": "date" },
+        "via": { "enum": ["web-fetch", "pubmed"] },
+        "supports": { "type": "string" },
+        "section": { "type": "string" }
+      }
+    }
+  }
+}
