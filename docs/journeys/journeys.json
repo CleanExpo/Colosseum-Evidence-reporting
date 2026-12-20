@@ -1,0 +1,217 @@
+{
+ "app": "Colosseum-Evidence-reporting",
+ "health_url": "TODO: the production URL that reports the deployed commit",
+ "roles": [
+  {
+   "id": "member",
+   "login": {
+    "url": "/login",
+    "env_user": "AUDIT_MEMBER_EMAIL",
+    "env_pass": "AUDIT_MEMBER_PASSWORD"
+   }
+  },
+  {
+   "id": "owner",
+   "login": {
+    "url": "/login",
+    "env_user": "AUDIT_OWNER_EMAIL",
+    "env_pass": "AUDIT_OWNER_PASSWORD"
+   }
+  }
+ ],
+ "journeys": [
+  {
+   "id": "area-account",
+   "title": "Draft: everything a customer does in account",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [],
+    "api_routes": [
+     "/api/account",
+     "/api/account/activity"
+    ]
+   }
+  },
+  {
+   "id": "area-app",
+   "title": "Draft: everything a customer does in app",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [
+     "/app"
+    ],
+    "api_routes": []
+   }
+  },
+  {
+   "id": "area-auth",
+   "title": "Draft: everything a customer does in auth",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [],
+    "api_routes": [
+     "/api/auth/forgot-password",
+     "/api/auth/login",
+     "/api/auth/logout",
+     "/api/auth/me",
+     "/api/auth/register",
+     "/api/auth/reset-password"
+    ]
+   }
+  },
+  {
+   "id": "area-billing",
+   "title": "Draft: everything a customer does in billing",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [],
+    "api_routes": [
+     "/api/billing",
+     "/api/billing/checkout",
+     "/api/billing/confirm",
+     "/api/billing/portal",
+     "/api/billing/webhook"
+    ]
+   }
+  },
+  {
+   "id": "area-dashboard",
+   "title": "Draft: everything a customer does in dashboard",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [
+     "/dashboard/[[...slug]]"
+    ],
+    "api_routes": []
+   }
+  },
+  {
+   "id": "area-files",
+   "title": "Draft: everything a customer does in files",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [],
+    "api_routes": [
+     "/api/files",
+     "/api/files/[ref]"
+    ]
+   }
+  },
+  {
+   "id": "area-forgot-password",
+   "title": "Draft: everything a customer does in forgot-password",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [
+     "/forgot-password"
+    ],
+    "api_routes": []
+   }
+  },
+  {
+   "id": "area-health",
+   "title": "Draft: everything a customer does in health",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [],
+    "api_routes": [
+     "/api/health"
+    ]
+   }
+  },
+  {
+   "id": "area-home",
+   "title": "Draft: everything a customer does in home",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [
+     "/"
+    ],
+    "api_routes": []
+   }
+  },
+  {
+   "id": "area-login",
+   "title": "Draft: everything a customer does in login",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [
+     "/login"
+    ],
+    "api_routes": []
+   }
+  },
+  {
+   "id": "area-register",
+   "title": "Draft: everything a customer does in register",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [
+     "/register"
+    ],
+    "api_routes": []
+   }
+  },
+  {
+   "id": "area-report-draft",
+   "title": "Draft: everything a customer does in report-draft",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [],
+    "api_routes": [
+     "/api/report-draft"
+    ]
+   }
+  },
+  {
+   "id": "area-reports",
+   "title": "Draft: everything a customer does in reports",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [],
+    "api_routes": [
+     "/api/reports/export"
+    ]
+   }
+  },
+  {
+   "id": "area-reset-password",
+   "title": "Draft: everything a customer does in reset-password",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [
+     "/reset-password"
+    ],
+    "api_routes": []
+   }
+  },
+  {
+   "id": "area-workspace",
+   "title": "Draft: everything a customer does in workspace",
+   "draft": true,
+   "steps": [],
+   "covers": {
+    "pages": [],
+    "api_routes": [
+     "/api/workspace",
+     "/api/workspace/ids",
+     "/api/workspace/sync"
+    ]
+   }
+  }
+ ]
+}
