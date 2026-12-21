@@ -61,10 +61,12 @@ function stopServer(s) {
 }
 function cleanup() {
   stopServer(server); stopServer(closedServer); stopServer(mailServer)
-  if (!useServiceDb) spawnSync('docker', ['rm', '-f', container], { stdio: 'ignore' })
+  // -v: `docker rm -f` keeps the container's unnamed volume, even with --rm, so every run left a database on disk (UNI-4232).
+  if (!useServiceDb) spawnSync('docker', ['rm', '-f', '-v', container], { stdio: 'ignore' })
 }
 process.on('exit', cleanup)
-process.on('SIGINT', () => process.exit(130))
+// Without a handler these signals end Node before 'exit' runs, which would leave the container and its volume behind.
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.on(signal, () => process.exit(code))
 
 function run(cmd, args, label) {
   const r = spawnSync(cmd, args, { stdio: 'inherit', env: testEnv, shell: isWin })
