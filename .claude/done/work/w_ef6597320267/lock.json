@@ -1,0 +1,16 @@
+{
+  "schema": "done/1",
+  "work_id": "w_ef6597320267",
+  "contract_digest": "be12454fe952c08a80f17b08dec4891e48a61df0397c16b53be5140d6e8246f4",
+  "baseline_head": "1f2e4a2e1018322cd1c7f8c39d8920dd99e1a9e5",
+  "identity_key": "uni-4232-test-db-volume-leak@/Volumes/Mini Mini 2T Storage/worktrees/colosseum-volume-leak/.git",
+  "locked_at_utc": "2026-12-21T13:42:44Z",
+  "criteria_count": 4,
+  "recipe_pins": {
+    "work/w_ef6597320267/proof.mjs": "eeac81853ecd71aef5f54029ab12ac617593ddadb90396df75c6ff884092c425",
+    "work/w_a16ec764ff21/contract.json .claude/done/work/w_a16ec764ff21/lock.json .claude/done/work/w_a16ec764ff21/proof.mjs .claude/done/work/w_ef6597320267/contract.json .claude/done/work/w_ef6597320267/lock.json .claude/done/work/w_ef6597320267/proof.mjs scripts/unite/test-integration.mjs tests/harness/harness.test.mjs ": null,
+    "work/w_a16ec764ff21/contract.json": "c9e05fe9a758cf24fb63c8f4b9be4a99503401c3656653340f4b29e8a31feee5",
+    "work/w_a16ec764ff21/lock.json": "3f76e20727ee80e1f5d2d7292a8959d6f5703679ef343fff2dcf6306de89a791",
+    "work/w_a16ec764ff21/proof.mjs": "549ee3523a57707469c61a07b9731d324a11e75b2a029d02de6402d1a5a570d9"
+  }
+}

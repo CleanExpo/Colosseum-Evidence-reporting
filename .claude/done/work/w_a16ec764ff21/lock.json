@@ -1,0 +1,12 @@
+{
+  "schema": "done/1",
+  "work_id": "w_a16ec764ff21",
+  "contract_digest": "d24b9e9b6c70f216dd3b17cb9d5a40998afd549d7d70efc37423558b8467d5ab",
+  "baseline_head": "2f7e007cbf42c8594f6e400ad5a7dc89db993bb2",
+  "identity_key": "uni-4232-test-db-volume-leak@/Volumes/Mini Mini 2T Storage/worktrees/colosseum-volume-leak/.git",
+  "locked_at_utc": "2026-12-21T13:30:23Z",
+  "criteria_count": 4,
+  "recipe_pins": {
+    "work/w_a16ec764ff21/proof.mjs": "549ee3523a57707469c61a07b9731d324a11e75b2a029d02de6402d1a5a570d9"
+  }
+}
