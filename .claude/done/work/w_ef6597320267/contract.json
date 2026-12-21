@@ -1,0 +1,40 @@
+{
+  "schema": "done/1",
+  "work_id": "w_ef6597320267",
+  "version": 2,
+  "supersedes": "w_a16ec764ff21",
+  "goal": "The integration test script removes exactly the container it created, with its volume, on a passing run or one that stops part way, and nothing else (UNI-4232)",
+  "created_at_utc": "2026-12-21T13:42:07Z",
+  "identity_key": "uni-4232-test-db-volume-leak@/Volumes/Mini Mini 2T Storage/worktrees/colosseum-volume-leak/.git",
+  "baseline_observed": {
+    "head": "1f2e4a2e1018322cd1c7f8c39d8920dd99e1a9e5",
+    "branch": "uni-4232-test-db-volume-leak",
+    "dirty_count": 2
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "Harness tests pass, including the guards that the script removes exactly its own container with its volume",
+      "recipe": "node --test tests/harness/harness.test.mjs tests/harness/line-endings.test.mjs",
+      "timeout": 180
+    },
+    {
+      "id": "C2",
+      "text": "Real Docker: a run whose migration step fails leaves neither its container nor its volume",
+      "recipe": "node .claude/done/work/w_ef6597320267/proof.mjs fail",
+      "timeout": 180
+    },
+    {
+      "id": "C3",
+      "text": "Real Docker: a passing run leaves neither its container nor its volume",
+      "recipe": "node .claude/done/work/w_ef6597320267/proof.mjs pass",
+      "timeout": 900
+    },
+    {
+      "id": "C4",
+      "text": "Exactly the script, its harness test and the two contract folders change",
+      "recipe": "git diff --name-only origin/main...HEAD | LC_ALL=C sort | tr '\\n' ' ' | grep -qxF '.claude/done/work/w_a16ec764ff21/contract.json .claude/done/work/w_a16ec764ff21/lock.json .claude/done/work/w_a16ec764ff21/proof.mjs .claude/done/work/w_ef6597320267/contract.json .claude/done/work/w_ef6597320267/lock.json .claude/done/work/w_ef6597320267/proof.mjs scripts/unite/test-integration.mjs tests/harness/harness.test.mjs '",
+      "timeout": 60
+    }
+  ]
+}

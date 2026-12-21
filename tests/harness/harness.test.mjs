@@ -41,56 +41,78 @@ test('the harness stops when TEST_ONLY names no real area', () => {
 // UNI-4232: Docker keeps a container's unnamed volume after `docker rm -f`, even one started with --rm, unless -v is given.
 // Every run left its test database on disk. The stand-in docker below follows that rule, so no Docker is needed here.
 // GitHub's integration job uses a service database and never takes this path, so these tests are its only cover there.
+const ID = 'c0'.repeat(32)
 const FAKE_DOCKER = `#!/bin/sh
 echo "$*" >> "$FAKE_STATE/log"
 case "$1" in
-  run) while [ $# -gt 0 ]; do [ "$1" = --name ] && echo "$2" > "$FAKE_STATE/container"; shift; done; : > "$FAKE_STATE/volume" ;;
+  run)
+    [ "$FAKE_RUN" = conflict ] && { echo "the container name is already in use" >&2; exit 125; }
+    : > "$FAKE_STATE/container"; : > "$FAKE_STATE/volume"; echo ${ID}
+    [ "$FAKE_RUN" = ok ] || exit 125 ;;
   exec) exit "$FAKE_PG_READY" ;;
   rm)
-    shift; volumes=no; name=
-    for a in "$@"; do case "$a" in -v|--volumes|-fv|-vf) volumes=yes ;; -*) ;; *) name="$a" ;; esac; done
-    [ "$name" = "$(cat "$FAKE_STATE/container")" ] || exit 1
-    rm "$FAKE_STATE/container"; [ $volumes = no ] || rm "$FAKE_STATE/volume" ;;
+    [ "$FAKE_RM" = refused ] && { echo "refused" >&2; exit 1; }
+    case "$*" in *" ${ID}") ;; *) exit 1 ;; esac
+    rm "$FAKE_STATE/container"; case "$*" in *" -v "*) rm "$FAKE_STATE/volume" ;; esac ;;
   *) exit 64 ;;
 esac
 `
-function fakeDocker(t, pgReady) {
+function fakeDocker(t, settings = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'colosseum-harness-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   for (const [name, body] of [['docker', FAKE_DOCKER], ['npx', '#!/bin/sh\necho "planted migration failure" >&2\nexit 1\n']]) {
     writeFileSync(join(dir, name), body); chmodSync(join(dir, name), 0o755)
   }
-  return { dir, env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}`, FAKE_STATE: dir, FAKE_PG_READY: String(pgReady), CI_POSTGRES: '', TEST_ONLY: '' } }
+  const env = { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}`, FAKE_STATE: dir, FAKE_RUN: 'ok', FAKE_RM: 'ok', FAKE_PG_READY: '0', CI_POSTGRES: '', TEST_ONLY: '', ...settings }
+  return { dir, env, log: () => (existsSync(join(dir, 'log')) ? readFileSync(join(dir, 'log'), 'utf8').trim().split('\n') : []) }
 }
-function assertNothingLeft(dir) {
-  const log = readFileSync(join(dir, 'log'), 'utf8')
-  assert.equal(existsSync(join(dir, 'container')), false, `the test container was left behind:\n${log}`)
-  assert.equal(existsSync(join(dir, 'volume')), false, `the test database volume was left behind:\n${log}`)
-  // Its own container only: exactly one removal, by name, and no other clean-up command.
-  const name = /--name (colosseum-test-[0-9a-f]{6}) /.exec(log)?.[1]
-  const others = log.trim().split('\n').filter(l => !/^(run|exec) /.test(l))
-  assert.equal(others.length, 1, log)
-  assert.ok(name && others[0].startsWith('rm ') && others[0].endsWith(` ${name}`), log)
+// Everything the script asked docker to do, other than start the database and ask whether it is ready.
+const removals = lines => lines.filter(l => !/^(run|exec) /.test(l))
+function assertNothingLeft({ dir, log }) {
+  assert.equal(existsSync(join(dir, 'container')), false, `the test container was left behind: ${log().at(-1)}`)
+  assert.equal(existsSync(join(dir, 'volume')), false, `the test database volume was left behind: ${log().at(-1)}`)
+  // Exactly one removal, naming only the container this run was given.
+  assert.deepEqual(removals(log()), [`rm -f -v ${ID}`])
 }
+const run = env => spawnSync(process.execPath, ['scripts/unite/test-integration.mjs'], { env, encoding: 'utf8', timeout: 30_000 })
 const posixOnly = { skip: process.platform === 'win32' && 'the stand-in docker is a shell script', timeout: 60_000 }
 test('a run that fails part way removes its own container and volume', posixOnly, t => {
-  const { dir, env } = fakeDocker(t, 0)
-  const r = spawnSync(process.execPath, ['scripts/unite/test-integration.mjs'], { env, encoding: 'utf8', timeout: 30_000 })
+  const fake = fakeDocker(t)
+  const r = run(fake.env)
   assert.equal(r.status, 1, r.stderr)
   assert.match(r.stderr, /prisma migrate deploy failed/)
-  assertNothingLeft(dir)
+  assertNothingLeft(fake)
+})
+test('a container that was created but could not start is removed with its volume', posixOnly, t => {
+  const fake = fakeDocker(t, { FAKE_RUN: 'start-failed' })
+  const r = run(fake.env)
+  assert.equal(r.status, 1, r.stderr)
+  assert.match(r.stderr, /docker run failed/)
+  assertNothingLeft(fake)
+})
+test('when docker creates nothing (the name is taken) the run removes nothing', posixOnly, t => {
+  const fake = fakeDocker(t, { FAKE_RUN: 'conflict' })
+  const r = run(fake.env)
+  assert.equal(r.status, 1, r.stderr)
+  assert.match(r.stderr, /docker run failed/)
+  assert.deepEqual(removals(fake.log()), [])
+})
+test('a removal that docker refuses is reported with the container id', posixOnly, t => {
+  const r = run(fakeDocker(t, { FAKE_RM: 'refused' }).env)
+  assert.equal(r.status, 1, r.stderr)
+  assert.ok(r.stderr.includes(`could not remove test container ${ID}`), r.stderr)
 })
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
   test(`a run stopped by ${signal} removes its own container and volume`, posixOnly, async t => {
-    const { dir, env } = fakeDocker(t, 1) // the database never becomes ready, so the run is still waiting when stopped
-    const child = spawn(process.execPath, ['scripts/unite/test-integration.mjs'], { env, stdio: 'ignore' })
+    const fake = fakeDocker(t, { FAKE_PG_READY: '1' }) // never ready, so the run is still waiting when it is stopped
+    const child = spawn(process.execPath, ['scripts/unite/test-integration.mjs'], { env: fake.env, stdio: 'ignore' })
     t.after(() => child.kill('SIGKILL'))
     const exited = new Promise(resolve => child.on('exit', c => resolve(c)))
-    const waiting = () => existsSync(join(dir, 'log')) && /^exec /m.test(readFileSync(join(dir, 'log'), 'utf8'))
+    const waiting = () => fake.log().some(l => l.startsWith('exec '))
     for (let i = 0; i < 200 && !waiting(); i++) await sleep(50)
     assert.ok(waiting(), 'the run never reached the database wait')
     child.kill(signal)
     assert.equal(await exited, code)
-    assertNothingLeft(dir)
+    assertNothingLeft(fake)
   })
 }
