@@ -56,15 +56,19 @@ const testEnv = {
 
 let server = null
 let closedServer = null
+let containerId = null
 function stopServer(s) {
   if (s && !s.killed) { try { isWin ? spawnSync('taskkill', ['/pid', String(s.pid), '/T', '/F']) : process.kill(-s.pid) } catch { /* already gone */ } }
 }
 function cleanup() {
   stopServer(server); stopServer(closedServer); stopServer(mailServer)
-  if (!useServiceDb) spawnSync('docker', ['rm', '-f', container], { stdio: 'ignore' })
+  // -v: `docker rm -f` keeps the container's unnamed volume, even with --rm, so every run left a database on disk (UNI-4232).
+  // By id, never by name: the name could belong to a container this run did not create.
+  if (containerId && spawnSync('docker', ['rm', '-f', '-v', containerId], { stdio: 'ignore' }).status !== 0) console.error(`could not remove test container ${containerId}; remove it with: docker rm -f -v ${containerId}`)
 }
 process.on('exit', cleanup)
-process.on('SIGINT', () => process.exit(130))
+// Without a handler these signals end Node before 'exit' runs, which would leave the container and its volume behind.
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.on(signal, () => process.exit(code))
 
 function run(cmd, args, label) {
   const r = spawnSync(cmd, args, { stdio: 'inherit', env: testEnv, shell: isWin })
@@ -79,8 +83,11 @@ async function waitFor(check, label, ms = 90_000) {
 
 // 1. Database
 if (!useServiceDb) {
-  run('docker', ['run', '-d', '--rm', '--name', container, '-e', 'POSTGRES_PASSWORD=postgres', '-e', 'POSTGRES_DB=colosseum_test', '-p', `${pgPort}:5432`, 'postgres:16-alpine'], 'docker run')
-  await waitFor(async () => spawnSync('docker', ['exec', container, 'pg_isready', '-U', 'postgres', '-d', 'colosseum_test']).status === 0, 'postgres')
+  const started = spawnSync('docker', ['run', '-d', '--rm', '--name', container, '-e', 'POSTGRES_PASSWORD=postgres', '-e', 'POSTGRES_DB=colosseum_test', '-p', `${pgPort}:5432`, 'postgres:16-alpine'], { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' })
+  // Docker prints the id only for a container it created, even when that container then fails to start.
+  containerId = /^[0-9a-f]{64}$/m.exec(started.stdout ?? '')?.[0] ?? null
+  if (started.status !== 0 || !containerId) { console.error(`docker run failed (exit ${started.status})`); process.exit(1) }
+  await waitFor(async () => spawnSync('docker', ['exec', containerId, 'pg_isready', '-U', 'postgres', '-d', 'colosseum_test']).status === 0, 'postgres')
   await sleep(1000)
 }
 run(npx, ['prisma', 'migrate', 'deploy'], 'prisma migrate deploy')

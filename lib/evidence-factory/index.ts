@@ -1,0 +1,10 @@
+// Evidence factory (UNI-3607), slice 1: public surface. See docs/architecture/evidence-factory.md.
+export { ATOMS } from './atoms'
+export { SOURCES, sourceById, cite } from './sources'
+export { FACTS, sampleFacts, jobFacts, type JobEvidence, type EvidenceExtras } from './facts'
+export { validateLibrary, assertLibrary, LibraryRuleError, VERDICT_WORDS } from './rules'
+export { runEvidenceFactory, evaluate, LIBRARY_VERSION, READINGS, type FactoryResult, type Finding, type MissingEvidenceQuestion, type Reading } from './engine'
+export { calibrate, atomTier, bounds, PROMOTION, REVIEW_LINE } from './calibration'
+export { scorecard, isFullChain, RATCHET_FLOOR } from './scorecard'
+export { buildFactoryExport, FACTORY_EXPORT_SCHEMA, FACTORY_EXPORT_VERSION, FACTORY_EXPORT_NOTICE, type FactoryExport } from './export'
+export type * from './types'
