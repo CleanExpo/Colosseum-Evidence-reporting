@@ -15,4 +15,6 @@ Anything a model states from memory is a lead, not evidence, and cannot enter th
 - `verified_by` lists every check against the source as `{family, model, at}`. At least two distinct families (claude, gpt, grok, gemini), one of them not Claude, unless a `human` reviewer is listed.
 - `jurisdiction` is AU, NZ, AU+NZ or international. Colosseum is Australian and New Zealand, with a toggle between the two. An international source needs `jurisdiction_note`: how it applies in AU and NZ, or "not yet checked for AU/NZ". The check prints AU and NZ counts per topic separately.
 - `in_model_baseline: false` marks a gem: knowledge a general model does not carry. The check counts them per topic.
-- `_fixtures/` holds fictional items only (ids start `fx-`). Real items come from the pilot harvest.
+- Every real item has a receipt at `../ip-evidence-receipts/TOPIC/ID.json`: each model run with the model ID its tool reported, the time, the input and output hashes and the answer. `npm run check:ip-receipts` fails if an item changed after it was checked, or if `verified_by` names a model with no matching run. Items a checker rejected are kept in `../ip-evidence-receipts/dropped/`.
+- Two models agreeing on one paper means "extracted and cross-checked". It is not scientific proof.
+- `_fixtures/` holds fictional items only (ids start `fx-`). Real items come from the harvest, one paper at a time.
