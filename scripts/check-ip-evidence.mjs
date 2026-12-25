@@ -38,14 +38,17 @@ const MODEL_SOURCE_TYPES = new Set(['model', 'llm', 'memory', 'ai', 'ai-model', 
 // The patterns run on text that foldText() has normalised, and what sits between the characters does not
 // matter: spaces, line breaks, hyphens, stops and slashes, any number of them. Only marks that make
 // "S = 500" or "S5, 20 samples" ordinary text (= < > , ; and brackets) break a match.
-// Between the S and the first digit a comma or a bracket does not break it either: "S (520)" is the number.
+// Commas and brackets do not break the body's initials, or the S from its first digit: "S (520)" is the number.
 // Known limit: a number written in words.
 const GAP = String.raw`[^\p{L}\p{N}=<>,;()]*`
 const LEAD = String.raw`[^\p{L}\p{N}=<>]*`
 const BANNED_TEXT = [
-  { name: 'standards body named', re: new RegExp(['I', 'I', 'C', 'R', 'C'].join(GAP), 'iu') },
-  { name: 'standards body named', re: /institute[^\p{L}]*of[^\p{L}]*inspection[^\p{L}]*cleaning[^\p{L}]*(?:and)?[^\p{L}]*restoration/iu },
-  { name: 'standard number named', re: new RegExp(`(?:(?<![\\p{L}\\p{N}])|ansi)S${LEAD}5${GAP}\\d${GAP}\\d(?!\\p{N})`, 'iu') }
+  { name: 'standards body named', re: new RegExp(['I', 'I', 'C', 'R', 'C'].join(LEAD), 'iu') },
+  // The full name is read on the letters alone, so nothing between or inside its words can split it.
+  { name: 'standards body named', lettersOnly: true, re: /instituteofinspectioncleaning(?:and)?restoration/i },
+  { name: 'standard number named', re: new RegExp(`(?:(?<![\\p{L}\\p{N}])|ansi)S${LEAD}5${GAP}\\d${GAP}\\d(?!\\p{N})`, 'iu') },
+  // Written as one word it needs no word boundary before it: a file name such as DryingS500.pdf counts.
+  { name: 'standard number named', re: /S5\d\d(?!\p{N})/iu }
 ]
 
 // The store holds plain text only. Reviews kept finding one more way to write a banned number that the
@@ -99,10 +102,13 @@ const formsOf = (rel, text, parsed) => [rel, ...(parsed === undefined ? [text] :
 function bannedIn(forms) {
   const found = new Map()
   for (const form of forms) {
-    const folded = foldText(form)
-    for (const b of BANNED_TEXT) {
-      const m = folded.match(b.re)
-      if (m && !found.has(b.name)) found.set(b.name, m[0])
+    // Raised and lowered digits are read both ways: as digits, and as footnote marks after the number.
+    for (const reading of [form, form.replace(/[\u00B9\u00B2\u00B3\u2070-\u209C]+/g, ' ')]) {
+      const folded = foldText(reading)
+      for (const b of BANNED_TEXT) {
+        const m = (b.lettersOnly ? folded.replace(/\P{L}/gu, '') : folded).match(b.re)
+        if (m && !found.has(b.name)) found.set(b.name, m[0])
+      }
     }
   }
   return [...found].map(([name, hit]) => ({ name, hit }))
@@ -117,22 +123,25 @@ const SOURCE_HOSTS = new Map([
   ['patent', ['patents.google.com', 'worldwide.espacenet.com', 'patentscope.wipo.int', 'ipaustralia.gov.au', 'iponz.govt.nz', 'uspto.gov']]
 ])
 
-// True when the url is a page (not just a site's front door) on a host allowed for this kind of source.
+// True when the url is a page on a host allowed for this kind of source. A front door or a search page names
+// no document. A patent may sit on a search path, because rule:patent-url requires its number in the url.
 // example.org is for the fictional fixtures only.
 function urlAllowed(type, url, fixture) {
   let u
   try { u = new URL(url) } catch { return false }
   const hosts = [...SOURCE_HOSTS.get(type), ...(fixture ? ['example.org'] : [])]
-  return u.protocol === 'https:' && !u.username && (u.pathname.length > 1 || u.search.length > 1) &&
+  const page = u.pathname.length > 1 && (type === 'patent' || !/\/(?:search|find|results?)(?:[./]|$)/i.test(u.pathname))
+  return u.protocol === 'https:' && !u.username && !u.password && page &&
     hosts.some(h => u.hostname === h || u.hostname.endsWith(`.${h}`))
 }
 
 // A source id that names nothing, or names a model.
 const EMPTY_ID = /^(?:|.{1,2}|n a|none|null|unknown|not known|not available|tba|tbc|tbd|pending|placeholder)$/
-const MODEL_ID = /\b(?:chatgpt|gpt|claude|gemini|grok|copilot|llm|language model|model memory|memory|ai generated)\b/
+const MODEL_ID = /gpt|openai|claude|gemini|grok|copilot|deepseek|perplexity|mistral|qwen|\bllama|\bllm|language model|\bmemory\b|\bai (?:generated|answer|output)\b/
 
 const ID_FORMATS = {
-  doi: /^10\.\d{4,9}\/[^\s#?]*[A-Za-z0-9][^\s#?]*$/,
+  // Written as printed: no percent codes, and no "." or ".." segment that a browser would fold away.
+  doi: /^10\.\d{4,9}\/(?!(?:.*\/)?\.{1,2}(?:\/|$))[^\s#?%]*[A-Za-z0-9][^\s#?%]*$/,
   pmid: /^[1-9]\d{0,9}$/,
   patent: /^[A-Z]{2}\d{4,12}[A-Z]\d?$/,
   // An internal job reference: capitals, digits and hyphens, at least one digit, no spaces. A name or a
@@ -225,7 +234,7 @@ function checkItem(item, schema, where) {
   errs.push(...validateAgainstSchema(schema, item)) // rule:schema
 
   if (typeOf(src) === 'object' && typeof src.type === 'string' && typeof src.id === 'string') {
-    const words = normaliseStatement(src.id)
+    const words = normaliseStatement(decodePercent(src.id))
     if (EMPTY_ID.test(words)) errs.push(`source.id "${src.id}" does not identify a source`) // rule:id-empty
     if (MODEL_ID.test(words)) errs.push(`source.id "${src.id}" names an AI model or memory; that is a lead, not evidence`) // rule:id-model
     const fmt = ID_FORMATS[src.type]

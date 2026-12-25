@@ -193,15 +193,17 @@ for (const [label, s] of [
   ['soft hyphen', 'S5\u00AD20'], ['line break', 'S\n520'], ['edition suffix', 's520:2099'], ['trailing letter', 'S520a'], ['ANSI prefix', 'ansi/s500'],
   ['line break inside the number', 'S5\n20'], ['PDF hyphenation', 'S5-\n20'], ['spaces between digits', 'S 5 2 0'], ['hyphen between digits', 'S5-20'],
   ['stop between digits', 'S52.0'], ['slash', 'S/520'], ['colon', 'S:520'], ['minus sign', 'S\u2212520'], ['many spaces', 'S      520'],
-  ['ANSI run together', 'ANSIS520'], ['percent encoding', 'S%20520'], ['brackets', 'S (520)'], ['a comma', 'S, 520'], ['superscript digits', 'S\u2075\u00B2\u2070']
+  ['ANSI run together', 'ANSIS520'], ['percent encoding', 'S%20520'], ['brackets', 'S (520)'], ['a comma', 'S, 520'], ['superscript digits', 'S\u2075\u00B2\u2070'],
+  ['a footnote mark', 'S520\u00B9'], ['two footnote marks', 'S520\u00B9\u00B2'], ['a joined word', 'SeeS520'], ['a joined file name', 'DryingS500.pdf']
 ]) {
   test(`a standard number typed with ${label} fails`, () => expectFail(said(s), /standard number named/))
 }
 for (const [label, s] of [
-  ['lower case', 'iicrc'], ['full stops', 'I.I.C.R.C.'], ['spaces', 'I I C R C'], ['full-width letters', '\uFF29\uFF29\uFF23\uFF32\uFF23'],
+  ['lower case', 'iicrc'], ['full stops', 'I.I.C.R.C.'], ['spaces', 'I I C R C'], ['commas', 'I, I, C, R, C'], ['brackets', 'I(ICRC)'], ['full-width letters', '\uFF29\uFF29\uFF23\uFF32\uFF23'],
   ['zero-width space', 'II\u200BCRC'], ['slashes', 'I/I/C/R/C'], ['many spaces', 'I      ICRC'],
   ['its name with a serial comma', 'the Institute of Inspection, Cleaning, and Restoration Certification'],
-  ['its name with an ampersand', 'Institute of Inspection Cleaning & Restoration'], ['its name in full', 'the Institute of Inspection, Cleaning and Restoration Certification']
+  ['its name with an ampersand', 'Institute of Inspection Cleaning & Restoration'], ['its name in full', 'the Institute of Inspection, Cleaning and Restoration Certification'],
+  ['its name split by PDF line breaks', 'the Institute of Inspec-\ntion Clean-\ning and Restoration'], ['its name in a file name', 'InstituteOfInspectionCleaningAndRestoration.pdf']
 ]) {
   test(`the standards body typed with ${label} fails`, () => expectFail(said(s), /standards body named/))
 }
@@ -269,6 +271,10 @@ for (const [label, source] of [
   ['a url with no host', { type: 'dataset', id: 'DATA-1', url: 'https://#' }],
   ['a front page only', { type: 'gov-report', id: 'REPORT-1', url: 'https://www.csiro.au/' }],
   ['a look-alike host', { type: 'gov-report', id: 'REPORT-1', url: 'https://notcsiro.au/report' }],
+  ['a search page', { type: 'dataset', id: 'DATA-1', url: 'https://zenodo.org/search?q=drying' }],
+  ['a front page with a tracking tag', { type: 'gov-report', id: 'REPORT-1', url: 'https://www.csiro.au/?utm_source=newsletter' }],
+  ['a patent search with no patent page', { type: 'patent', id: 'AU2019123456A1', url: 'https://patents.google.com/?q=2019123456' }],
+  ['a url with a password', { type: 'dataset', id: 'DATA-1', url: 'https://:x@zenodo.org/records/1' }],
   ['the fixture host on a real item', { type: 'dataset', id: 'DATA-1', url: 'https://example.org/data' }]
 ]) {
   test(`${label} fails`, () => expectFail(real(source), /is not a page on a host allowed/))
@@ -280,6 +286,27 @@ test('a government report, a dataset and a patent on allowed hosts pass', () => 
     ...mk('two', { type: 'dataset', id: 'zenodo-1234', url: 'https://zenodo.org/records/1234' }),
     ...mk('three', { type: 'patent', id: 'AU2019123456A1', url: 'https://patents.google.com/patent/AU2019123456A1/en' })
   })
+  assert.equal(code, 0, out)
+})
+for (const id of ['GPT4-ANSWER', 'CHATGPT4-2026', 'OPENAI-1', 'DEEPSEEK-1']) {
+  test(`a job record id that names a model fails: ${id}`, () => {
+    expectFail(at(goodItem({ source: { type: 'own-job-record', id, url: null } })), /names an AI model or memory/)
+  })
+}
+test('a percent-coded model name as a source id fails', () => {
+  expectFail(real({ type: 'dataset', id: 'Chat%47PT', url: 'https://zenodo.org/records/1234' }), /names an AI model or memory/)
+})
+for (const id of ['10.1234/%20', '10.1234/paper/..', '10.1234/../x']) {
+  test(`a DOI that resolves to nothing fails: ${id}`, () => {
+    expectFail(real({ type: 'doi', id, url: `https://doi.org/${id}` }), /is not a well-formed DOI/)
+  })
+}
+test('real DOI shapes pass', () => {
+  const files = {}
+  for (const [i, id] of ['10.1007/s12273-020-0693-3', '10.1002/(SICI)1097-4636(199706)35:4<433::AID-JBM2>3.0.CO;2-K', '10.1016/j.buildenv.2020.107000', '10.1371/journal.pone.0123456'].entries()) {
+    files[`planted/one-${i}.json`] = goodItem({ id: `one-${i}`, topic: 'planted', source: { type: 'doi', id, url: `https://doi.org/${id}` } })
+  }
+  const { code, out } = runOn(files)
   assert.equal(code, 0, out)
 })
 test('a patent url for another patent fails', () => {

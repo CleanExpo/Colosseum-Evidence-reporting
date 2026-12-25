@@ -32,3 +32,5 @@ After the AU/NZ jurisdiction rule: control 51 pass, 34 mutations, 34 killed, 0 s
 After the round-1 review of 92d0ed7 and the discovery sweep of 303037c (25/12/2026): control 123 pass, 46 mutations, 46 killed, 0 survived. 64 of the 123 tests fail against the 92d0ed7 check and all pass on this one.
 
 After the round-2 review of b3b2036 (25/12/2026): the store became plain text only. Control 152 pass, 47 mutations, 47 killed, 0 survived. 29 of the 152 tests fail against the b3b2036 check and all pass on this one.
+
+After the discovery sweep of 8543684 (25/12/2026): control 173 pass, 47 mutations, 47 killed, 0 survived. 19 of the 173 tests fail against the 8543684 check and all pass on this one.
