@@ -1,6 +1,14 @@
 {
   "item": "duct-dust-fungi-factor-ranking",
   "checked_sha256": "0f4e0bef1eea5fae4ef141898d9fa0966942a25f8dd7e4aa0951f12e25233401",
+  "source": {
+    "type": "doi",
+    "id": "10.1007/s12273-020-0693-3",
+    "url": "https://doi.org/10.1007/s12273-020-0693-3",
+    "title": "Dust accumulated fungi in air-conditioning system: Findings based on field and laboratory experiments",
+    "year": 2021,
+    "access": "open"
+  },
   "source_file": {
     "what": "PMC7501501.1.pdf from the PMC open data bucket",
     "sha256": "267632205135ad4795a34381d6caf09b2fad8adbcc982ebe2842e1f530e98881"

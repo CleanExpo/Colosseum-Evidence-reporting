@@ -14,6 +14,7 @@ const sha = s => createHash('sha256').update(s).digest('hex')
 function good() {
   const item = {
     id: 'made-up', topic: 't', kind: 'finding', statement: 'Fictional: a made-up wall dried in four days.',
+    source: { type: 'doi', id: '10.5555/fx-1', url: 'https://doi.org/10.5555/fx-1', title: 'Fictional paper', year: 2024, access: 'open' },
     verified_by: [{ family: 'claude', model: 'fx-c', at: '2026-12-01' }, { family: 'gpt', model: 'fx-g', at: '2026-12-01' }]
   }
   const run = (family, model) => {
@@ -21,6 +22,7 @@ function good() {
     return { family, model_reported_by_cli: model, started_at: '2026-12-01T01:02:03+00:00', exit: 0, input_sha256: sha('in'), output_sha256: sha(answer), raw_output_sha256: sha('raw'), answer }
   }
   const receipt = {
+    item: item.id, source: { ...item.source }, source_file: { what: 'fictional.pdf', sha256: sha('pdf') },
     checked_sha256: sha(JSON.stringify({ id: item.id, kind: item.kind, statement: item.statement, quantitative: null })),
     checks: [run('claude', 'fx-c'), run('gpt', 'fx-g')]
   }
@@ -67,6 +69,24 @@ test('an item with no receipt fails', () => expectFail({ 'ip-evidence/t/made-up.
 test('a statement edited after the check fails', () => {
   const g = good(); g.item.statement = 'Fictional: a made-up wall dried in two days.'
   expectFail(store(g), /not the text that was checked/)
+})
+for (const [field, value] of [['id', '10.5555/fx-2'], ['url', 'https://doi.org/10.5555/fx-2'], ['title', 'Another paper'], ['year', 1953]]) {
+  test(`a source ${field} edited after the check fails`, () => {
+    const g = good(); g.item.source[field] = value
+    expectFail(store(g), /the source is not the one that was checked/)
+  })
+}
+test('a receipt with no source fails', () => {
+  const g = good(); delete g.receipt.source
+  expectFail(store(g), /the source is not the one that was checked/)
+})
+test('a receipt for another item fails', () => {
+  const g = good(); g.receipt.item = 'other'
+  expectFail(store(g), /the receipt is for item "other"/)
+})
+test('a receipt with no document hash fails', () => {
+  const g = good(); delete g.receipt.source_file
+  expectFail(store(g), /no sha256 of the document/)
 })
 test('a quantitative field added after the check fails', () => {
   const g = good(); g.item.quantitative = { units: 'days' }

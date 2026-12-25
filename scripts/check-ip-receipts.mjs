@@ -2,7 +2,7 @@
 // declares in `verified_by`; this checks that each model named there has a saved run that read this exact
 // item and supported it. One receipt per real item: ip-evidence-receipts/<topic>/<id>.json.
 //
-// It fails when a receipt is missing, when the item was changed after it was checked, when a named model has
+// It fails when a receipt is missing, when the item or its source was changed after it was checked, when a named model has
 // no matching run, when a saved answer does not match its hash or does not support the item, or when an item
 // that was dropped is back in the store.
 //
@@ -62,6 +62,10 @@ for (const [key, item] of items) {
   const receipt = receipts.get(key)
   if (!receipt) { errors.push(`${key}: no receipt at ip-evidence-receipts/${key}.json`); continue }
   if (receipt.checked_sha256 !== sha(checkedText(item))) errors.push(`${key}: the item is not the text that was checked; check it again`)
+  // The receipt names the document that was read, so another citation cannot borrow its runs.
+  if (receipt.item !== item.id) errors.push(`${key}: the receipt is for item "${receipt.item}"`)
+  if (!receipt.source || JSON.stringify(receipt.source) !== JSON.stringify(item.source)) errors.push(`${key}: the source is not the one that was checked; check it again`)
+  if (!HEX.test(receipt.source_file?.sha256 || '')) errors.push(`${key}: the receipt has no sha256 of the document that was read`)
   for (const v of item.verified_by) {
     if (v.family === 'human') continue
     const run = (receipt.checks || []).find(r => r.family === v.family && r.model_reported_by_cli === v.model && String(r.started_at).slice(0, 10) === v.at)
