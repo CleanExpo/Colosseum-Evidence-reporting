@@ -38,21 +38,51 @@ const MODEL_SOURCE_TYPES = new Set(['model', 'llm', 'memory', 'ai', 'ai-model', 
 // The patterns run on text that foldText() has normalised, and what sits between the characters does not
 // matter: spaces, line breaks, hyphens, stops and slashes, any number of them. Only marks that make
 // "S = 500" or "S5, 20 samples" ordinary text (= < > , ; and brackets) break a match.
-// Known limits: look-alike letters and digits from other scripts, and a number written in words.
+// Between the S and the first digit a comma or a bracket does not break it either: "S (520)" is the number.
+// Known limit: a number written in words.
 const GAP = String.raw`[^\p{L}\p{N}=<>,;()]*`
+const LEAD = String.raw`[^\p{L}\p{N}=<>]*`
 const BANNED_TEXT = [
   { name: 'standards body named', re: new RegExp(['I', 'I', 'C', 'R', 'C'].join(GAP), 'iu') },
   { name: 'standards body named', re: /institute[^\p{L}]*of[^\p{L}]*inspection[^\p{L}]*cleaning[^\p{L}]*(?:and)?[^\p{L}]*restoration/iu },
-  { name: 'standard number named', re: new RegExp(`(?:(?<![\\p{L}\\p{N}])|ansi)S${GAP}5${GAP}\\d${GAP}\\d(?!\\p{N})`, 'iu') }
+  { name: 'standard number named', re: new RegExp(`(?:(?<![\\p{L}\\p{N}])|ansi)S${LEAD}5${GAP}\\d${GAP}\\d(?!\\p{N})`, 'iu') }
 ]
 
-// One spelling for every way of typing the same characters: %20 and &#53; decoded, full-width forms
-// folded, accents and invisible characters removed.
+// The store holds plain text only. Reviews kept finding one more way to write a banned number that the
+// patterns could not read (an HTML entity, a look-alike letter, a hidden character), so text is not decoded
+// case by case: anything not on this list of characters, and anything written as code for a character, is
+// refused. A character a real item needs is added here in a reviewed pull request.
+const PLAIN = new RegExp('^[' +
+  String.raw`\n\x20-\x7E` + // ASCII
+  String.raw`\u00C0-\u0130\u0132-\u017F` + // accented Latin letters, for names; not the dotless i
+  'αβγδεζηθκλμνξοπρστυφχψωΓΔΘΛΞΠΣΦΨΩ' + // Greek used in science; not iota, which reads as an i
+  '°±·×÷§µ¼½¾¹²³⁰⁴⁵⁶⁷⁸⁹⁺⁻₀₁₂₃₄₅₆₇₈₉−≤≥≈≠∞√∑∆∂‰' +
+  '\u2013\u2014\u2018\u2019\u201C\u201D\u2026' + // dashes, curly quotes, ellipsis
+  ']*$', 'u')
+const CODED = [
+  { name: 'an HTML entity', re: /&(?:#|nbsp|shy|[a-z][a-z0-9]*;)/i },
+  { name: 'an HTML tag', re: /<[a-z!/?]/i },
+  { name: 'a character escape', re: /\\[ux][0-9a-f{]/i },
+  { name: 'percent encoding that does not decode to plain text', re: /%[0-9a-f]{2}/i } // what decodePercent left
+]
+
+// A URL may carry %20, so percent encoding is read once; what is still encoded after that is refused.
+function decodePercent(s) {
+  return s.replace(/(?:%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m) } catch { return m } })
+}
+
+// Why a string is not plain text, or null when it is.
+function notPlain(s) {
+  const read = decodePercent(s)
+  const odd = [...read].find(c => !PLAIN.test(c))
+  if (odd) return `the character U+${odd.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`
+  return CODED.find(c => c.re.test(read))?.name ?? null
+}
+
+// One spelling for every way of typing the same characters: superscript digits and accents folded, invisible
+// characters removed.
 function foldText(s) {
-  return s
-    .replace(/(?:%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m) } catch { return m } })
-    .replace(/&#(x[0-9a-f]{1,6}|\d{1,7});/gi, (m, n) => { try { return String.fromCodePoint(Number(n[0] === 'x' || n[0] === 'X' ? `0${n}` : n)) } catch { return m } })
-    .normalize('NFKD').replace(/\p{M}/gu, '').replace(/(?!\s)[\p{Cc}\p{Cf}]/gu, '')
+  return decodePercent(s).normalize('NFKD').replace(/\p{M}/gu, '').replace(/(?!\s)[\p{Cc}\p{Cf}]/gu, '')
 }
 
 function stringsIn(value, out = []) {
@@ -64,9 +94,11 @@ function stringsIn(value, out = []) {
 
 // A file's text is its path plus its content: every string of a parsed JSON file, the raw text of any
 // other. Raw JSON needs no scan of its own because rule:json-canonical refuses escapes and repeated keys.
-function bannedIn(rel, text, parsed) {
+const formsOf = (rel, text, parsed) => [rel, ...(parsed === undefined ? [text] : stringsIn(parsed))]
+
+function bannedIn(forms) {
   const found = new Map()
-  for (const form of [rel, ...(parsed === undefined ? [text] : stringsIn(parsed))]) {
+  for (const form of forms) {
     const folded = foldText(form)
     for (const b of BANNED_TEXT) {
       const m = folded.match(b.re)
@@ -267,7 +299,10 @@ function checkStore(root, schemaPath = SCHEMA_PATH) {
     const text = readFileSync(abs, 'utf8')
     let item, parseError
     if (rel.endsWith('.json')) { try { item = JSON.parse(text) } catch (e) { parseError = e } }
-    for (const b of bannedIn(rel, text, item)) errors.push(`${rel}: ${b.name} ("${b.hit}"); standard text and its numbers stay out of the evidence store`) // rule:banned-text
+    const forms = formsOf(rel, text, item)
+    const odd = forms.map(notPlain).find(Boolean)
+    if (odd) errors.push(`${rel}: holds ${odd}; the store is plain text only, written as a reader sees it`) // rule:plain-text
+    for (const b of bannedIn(forms)) errors.push(`${rel}: ${b.name} ("${b.hit}"); standard text and its numbers stay out of the evidence store`) // rule:banned-text
     // One way to write a file: no escapes, no repeated keys (the parser keeps only the last one).
     const canonical = item === undefined ? text : JSON.stringify(item, null, 2)
     if (text !== canonical && text !== `${canonical}\n`) errors.push(`${rel}: not in the one accepted JSON form (JSON.stringify with 2 spaces: no escapes, no repeated keys)`) // rule:json-canonical

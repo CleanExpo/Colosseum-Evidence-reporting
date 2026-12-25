@@ -193,7 +193,7 @@ for (const [label, s] of [
   ['soft hyphen', 'S5\u00AD20'], ['line break', 'S\n520'], ['edition suffix', 's520:2099'], ['trailing letter', 'S520a'], ['ANSI prefix', 'ansi/s500'],
   ['line break inside the number', 'S5\n20'], ['PDF hyphenation', 'S5-\n20'], ['spaces between digits', 'S 5 2 0'], ['hyphen between digits', 'S5-20'],
   ['stop between digits', 'S52.0'], ['slash', 'S/520'], ['colon', 'S:520'], ['minus sign', 'S\u2212520'], ['many spaces', 'S      520'],
-  ['ANSI run together', 'ANSIS520'], ['percent encoding', 'S%20520'], ['HTML entities', 'S&#53;&#x32;0']
+  ['ANSI run together', 'ANSIS520'], ['percent encoding', 'S%20520'], ['brackets', 'S (520)'], ['a comma', 'S, 520'], ['superscript digits', 'S\u2075\u00B2\u2070']
 ]) {
   test(`a standard number typed with ${label} fails`, () => expectFail(said(s), /standard number named/))
 }
@@ -205,6 +205,32 @@ for (const [label, s] of [
 ]) {
   test(`the standards body typed with ${label} fails`, () => expectFail(said(s), /standards body named/))
 }
+
+// Text the patterns cannot read is refused outright (round-2 review of b3b2036: S&nbsp;520 got through).
+for (const [label, s] of [
+  ['a named HTML entity', 'S&nbsp;520'], ['a named entity for a full stop', 'S&period;520'], ['a named entity in the body name', 'I&nbsp;ICRC'],
+  ['an entity with no semicolon', 'S&nbsp520'], ['a decimal HTML entity', 'S&#53;20'], ['a hex HTML entity', 'S&#x35;20'], ['an HTML tag', 'S<b>520</b>'], ['an HTML comment', 'S<!-- -->520'],
+  ['a written-out escape', 'S\\u0035' + '20'], ['double percent encoding', 'S%2520520'], ['percent encoding that is not UTF-8', 'S%A0520'],
+  ['a percent-encoded look-alike', '%D0%85520'], ['an entity behind percent encoding', 'S%26nbsp;520'],
+  ['a Cyrillic look-alike letter', '\u0405520'], ['a Greek look-alike letter', '\u0399\u0399CRC'], ['a dotless i', '\u0131\u0131crc'],
+  ['a small iota', '\u03B9\u03B9crc'], ['Arabic digits', 'S\u0665\u0662\u0660'], ['a Roman numeral character', '\u2161CRC'],
+  ['a zero-width space', 'chat\u200Bgpt'], ['a no-break space', 'S\u00A0520'], ['a combining mark', 'S\u0301520']
+]) {
+  test(`text holding ${label} is refused as not plain`, () => expectFail(said(s), /the store is plain text only/))
+}
+for (const [label, files] of [
+  ['the source title', at(goodItem({ source: { title: 'Fictional S&nbsp;520 paper' } }))],
+  ['a README', { ...at(goodItem()), 'README.md': 'Fictional S&nbsp;520 note\n' }],
+  ['a file name', { ...at(goodItem()), 'fx-topic/s&nbsp;520.txt': 'fictional\n' }],
+  ['a source id', at(goodItem({ source: { type: 'dataset', id: 'ch\u0430tgpt', url: 'https://example.org/data' } }))]
+]) {
+  test(`coded text in ${label} is refused as not plain`, () => expectFail(files, /the store is plain text only/))
+}
+test('plain scientific text passes', () => {
+  const s = '22 °C ± 0.5, 10² to 10⁻³ CFU/m³, μ = 0.4 h⁻¹, R² ≥ 0.71, Δt ≈ 5 µm, 85% RH, x < 5 & y > 2, "quoted" – Müller’s'
+  const { code, out } = runOn(at(goodItem({ statement: `Fictional fixture: ${s}`, source: { type: 'dataset', id: 'DATA-1', url: 'https://example.org/a%20file.csv?x=1&y=2' } })))
+  assert.equal(code, 0, out)
+})
 
 test('a standard number hidden by a JSON escape fails', () => {
   const item = goodItem()
@@ -279,8 +305,9 @@ test('a PMID holding pattern characters fails cleanly', () => {
 
 test('a statement of spaces fails', () => expectFail(at(goodItem({ statement: ' '.repeat(40) })), /statement: 0 characters, minimum 20/))
 test('a limit counts characters, not storage units', () => {
-  const { code, out } = runOn(at(goodItem({ statement: '\u{1F9EA}'.repeat(201) })))
-  assert.equal(code, 0, out)
+  const { out } = runOn(at(goodItem({ statement: '\u{1F9EA}'.repeat(201) })))
+  assert.match(out, /holds the character U\+1F9EA/, out)
+  assert.doesNotMatch(out, /limit 400/, out)
 })
 test('a year before 1800 fails', () => expectFail(at(goodItem({ source: { year: 1500 } })), /source\.year: 1500 is below 1800/))
 test('a year after 2100 fails', () => expectFail(at(goodItem({ source: { year: 2500 } })), /source\.year: 2500 is above 2100/))
