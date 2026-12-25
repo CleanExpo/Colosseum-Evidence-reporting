@@ -190,13 +190,18 @@ const said = s => at(goodItem({ statement: `Fictional fixture: an invented line 
 for (const [label, s] of [
   ['lower case', 's520'], ['hyphen', 'S-520'], ['en dash', 'S\u2013500'], ['space', 's 540'], ['two spaces', 'S  520'],
   ['underscore', 'S_520'], ['full stop', 'S.520'], ['full-width digits', 'S\uFF15\uFF12\uFF10'], ['zero-width space', 'S\u200B520'],
-  ['soft hyphen', 'S5\u00AD20'], ['line break', 'S\n520'], ['edition suffix', 's520:2099'], ['trailing letter', 'S520a'], ['ANSI prefix', 'ansi/s500']
+  ['soft hyphen', 'S5\u00AD20'], ['line break', 'S\n520'], ['edition suffix', 's520:2099'], ['trailing letter', 'S520a'], ['ANSI prefix', 'ansi/s500'],
+  ['line break inside the number', 'S5\n20'], ['PDF hyphenation', 'S5-\n20'], ['spaces between digits', 'S 5 2 0'], ['hyphen between digits', 'S5-20'],
+  ['stop between digits', 'S52.0'], ['slash', 'S/520'], ['colon', 'S:520'], ['minus sign', 'S\u2212520'], ['many spaces', 'S      520'],
+  ['ANSI run together', 'ANSIS520'], ['percent encoding', 'S%20520'], ['HTML entities', 'S&#53;&#x32;0']
 ]) {
   test(`a standard number typed with ${label} fails`, () => expectFail(said(s), /standard number named/))
 }
 for (const [label, s] of [
   ['lower case', 'iicrc'], ['full stops', 'I.I.C.R.C.'], ['spaces', 'I I C R C'], ['full-width letters', '\uFF29\uFF29\uFF23\uFF32\uFF23'],
-  ['zero-width space', 'II\u200BCRC'], ['its name in full', 'the Institute of Inspection, Cleaning and Restoration Certification']
+  ['zero-width space', 'II\u200BCRC'], ['slashes', 'I/I/C/R/C'], ['many spaces', 'I      ICRC'],
+  ['its name with a serial comma', 'the Institute of Inspection, Cleaning, and Restoration Certification'],
+  ['its name with an ampersand', 'Institute of Inspection Cleaning & Restoration'], ['its name in full', 'the Institute of Inspection, Cleaning and Restoration Certification']
 ]) {
   test(`the standards body typed with ${label} fails`, () => expectFail(said(s), /standards body named/))
 }
@@ -207,10 +212,10 @@ test('a standard number hidden by a JSON escape fails', () => {
   expectFail({ [`_fixtures/fx-topic/${item.id}.json`]: raw }, /standard number named \("S520"\)/)
 })
 
-test('a standard number escaped inside a repeated key fails', () => {
+test('a repeated key fails, so nothing can hide behind it', () => {
   const item = goodItem()
-  const raw = JSON.stringify(item).replace('{', '{"statement":"Copied from \\u0053520 in a fictional way.",')
-  expectFail({ [`_fixtures/fx-topic/${item.id}.json`]: raw }, /standard number named/)
+  const raw = JSON.stringify(item, null, 2).replace('{', '{\n  "source": { "type": "memory" },')
+  expectFail({ [`_fixtures/fx-topic/${item.id}.json`]: raw }, /not in the one accepted JSON form/)
 })
 
 test('a standard number in a file name fails', () => {
@@ -218,12 +223,83 @@ test('a standard number in a file name fails', () => {
 })
 
 test('ordinary numbers and words near the banned forms pass', () => {
-  const { code, out } = runOn(said('samples of 500 mL, S5 and S50 and S5200 labels, gas 520 and S = 500 square metres'))
+  const { code, out } = runOn(said('samples of 500 mL, S5 and S50 and S5200 labels, tables S5, 20 and 21, gas 520 and S = 500 square metres'))
   assert.equal(code, 0, out)
 })
 
 test('a file that is not valid JSON fails', () => {
   expectFail({ ...at(goodItem()), '_fixtures/fx-topic/fx-broken.json': '{ "id": ' }, /fx-broken\.json: not valid JSON/)
+})
+
+// ---------- a source must be a real place (discovery sweep of 303037c) ----------
+
+const real = source => {
+  const item = goodItem({ id: 'planted-item', topic: 'planted', source })
+  return { 'planted/planted-item.json': item }
+}
+for (const [label, source] of [
+  ['a chat link as a government report', { type: 'gov-report', id: 'REPORT-1', url: 'https://chatgpt.com/share/fictional' }],
+  ['a chat link as a dataset', { type: 'dataset', id: 'DATA-1', url: 'https://claude.ai/share/fictional' }],
+  ['a url with no host', { type: 'dataset', id: 'DATA-1', url: 'https://#' }],
+  ['a front page only', { type: 'gov-report', id: 'REPORT-1', url: 'https://www.csiro.au/' }],
+  ['a look-alike host', { type: 'gov-report', id: 'REPORT-1', url: 'https://notcsiro.au/report' }],
+  ['the fixture host on a real item', { type: 'dataset', id: 'DATA-1', url: 'https://example.org/data' }]
+]) {
+  test(`${label} fails`, () => expectFail(real(source), /is not a page on a host allowed/))
+}
+test('a government report, a dataset and a patent on allowed hosts pass', () => {
+  const mk = (id, source) => ({ [`planted/${id}.json`]: goodItem({ id, topic: 'planted', source }) })
+  const { code, out } = runOn({
+    ...mk('one', { type: 'gov-report', id: 'EP-1234', url: 'https://www.csiro.au/en/fictional-report' }),
+    ...mk('two', { type: 'dataset', id: 'zenodo-1234', url: 'https://zenodo.org/records/1234' }),
+    ...mk('three', { type: 'patent', id: 'AU2019123456A1', url: 'https://patents.google.com/patent/AU2019123456A1/en' })
+  })
+  assert.equal(code, 0, out)
+})
+test('a patent url for another patent fails', () => {
+  expectFail(real({ type: 'patent', id: 'AU2019123456A1', url: 'https://patents.google.com/patent/US999999A1/en' }), /does not carry the patent number/)
+})
+for (const id of [' ', 'N/A', 'unknown', '-']) {
+  test(`source id "${id}" fails`, () => expectFail(real({ type: 'dataset', id, url: 'https://zenodo.org/records/1' }), /does not identify a source/))
+}
+for (const id of ['model memory', 'ChatGPT answer', 'from memory']) {
+  test(`source id "${id}" fails`, () => expectFail(real({ type: 'dataset', id, url: 'https://zenodo.org/records/1' }), /names an AI model or memory/))
+}
+test('a DOI with nothing before its fragment fails', () => {
+  expectFail(real({ id: '10.5555/#', url: 'https://doi.org/10.5555/#' }), /not a well-formed DOI/)
+})
+test('a source type that is not text fails cleanly', () => {
+  expectFail(real({ type: { toString: 1 } }), /source\.type is missing/)
+})
+test('a PMID holding pattern characters fails cleanly', () => {
+  expectFail(real({ type: 'pmid', id: '123[', url: 'https://example.org/' }), /is not a PMID/)
+})
+
+// ---------- blank, oversized and out-of-range values ----------
+
+test('a statement of spaces fails', () => expectFail(at(goodItem({ statement: ' '.repeat(40) })), /statement: 0 characters, minimum 20/))
+test('a limit counts characters, not storage units', () => {
+  const { code, out } = runOn(at(goodItem({ statement: '\u{1F9EA}'.repeat(201) })))
+  assert.equal(code, 0, out)
+})
+test('a year before 1800 fails', () => expectFail(at(goodItem({ source: { year: 1500 } })), /source\.year: 1500 is below 1800/))
+test('a year after 2100 fails', () => expectFail(at(goodItem({ source: { year: 2500 } })), /source\.year: 2500 is above 2100/))
+test('more than 10 verifiers fails', () => {
+  expectFail(at(goodItem({ verified_by: Array(11).fill({ family: 'human', model: 'reviewer', at: '2026-12-01' }) })), /verified_by: 11 entries, maximum 10/)
+})
+test('a field named like a built-in property fails', () => expectFail(at(goodItem({ constructor: 'extra' })), /constructor: field not allowed/))
+test('a summary date before the last check fails', () => expectFail(at(goodItem({ verified_at: '2020-01-01' })), /is before the last check on 2026-12-01/))
+
+test('a link in the store fails, even to a missing file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ip-evidence-dangling-'))
+  try {
+    symlinkSync(join(dir, 'gone.json'), join(dir, 'README.md'))
+    const r = spawnSync(process.execPath, [SCRIPT, '--root', dir], { encoding: 'utf8' })
+    assert.equal(r.status, 1, r.stderr)
+    assert.match(r.stderr, /README\.md: not a regular file/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 // ---------- the check always runs (round-1 review of 92d0ed7: a symlinked start path exited 0 unchecked) ----------
@@ -238,11 +314,11 @@ test('started through a symlinked path, a bad store still fails and a good one i
     const store = join(dir, 'store')
     mkdirSync(join(store, '_fixtures', 'fx-topic'), { recursive: true })
     const file = join(store, '_fixtures', 'fx-topic', `${item.id}.json`)
-    writeFileSync(file, JSON.stringify({ ...item, source: { ...item.source, type: 'memory' } }))
+    writeFileSync(file, JSON.stringify({ ...item, source: { ...item.source, type: 'memory' } }, null, 2))
     const bad = spawnSync(process.execPath, [viaLink, '--root', store], { encoding: 'utf8' })
     assert.equal(bad.status, 1, `expected exit 1, got ${bad.status}\n${bad.stdout}\n${bad.stderr}`)
     assert.match(bad.stderr, /that is a lead, not evidence/)
-    writeFileSync(file, JSON.stringify(item))
+    writeFileSync(file, JSON.stringify(item, null, 2))
     const good = spawnSync(process.execPath, [viaLink, '--root', store], { encoding: 'utf8' })
     assert.equal(good.status, 0, good.stderr)
     assert.match(good.stdout, /1 item\(s\)/)

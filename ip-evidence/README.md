@@ -6,6 +6,8 @@ Anything a model states from memory is a lead, not evidence, and cannot enter th
 
 - One fact per file: `<topic>/<id>.json`, shaped by `schema.json`.
 - `source.type` is one of doi, pmid, patent, dataset, gov-report, own-job-record. Never a model, an LLM or memory.
+- A gov-report, dataset or patent URL must be a page on a host in `SOURCE_HOSTS` (`scripts/check-ip-evidence.mjs`). Adding a host is a reviewed change.
+- Files are written one way: `JSON.stringify(item, null, 2)`, in UTF-8 with no escapes and no repeated keys.
 - `statement` is your own paraphrase, at most 400 characters. Never paste a passage.
 - An own-job-record source is an ID only (for example `JOB-2026-0042`): no names, no addresses, no URL.
 - Licensed standards text and standard numbers stay out of this folder entirely.

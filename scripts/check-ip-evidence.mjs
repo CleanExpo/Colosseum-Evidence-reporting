@@ -22,7 +22,7 @@
 // Each rule's test sits on one line tagged `rule:<name>`; scripts/unite/mutate-ip-evidence.mjs
 // switches each one off in a copy and proves a test fails.
 
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync, lstatSync, existsSync } from 'node:fs'
 import { join, relative, basename, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -35,19 +35,24 @@ const MODEL_SOURCE_TYPES = new Set(['model', 'llm', 'memory', 'ai', 'ai-model', 
 
 // The IICRC standards may not be fed into AI tooling or reproduced (estate rule). No file in the store
 // may name them: the body itself, or an S5xx standard number such as S500 or S520, however it is typed.
-// The patterns run on text that foldText() has already normalised, and allow separators between the parts.
-// Known limits: look-alike letters from another alphabet, and a number written in words, are not caught.
-const SEP = String.raw`[\s\p{Pd}_.]{0,3}`
+// The patterns run on text that foldText() has normalised, and what sits between the characters does not
+// matter: spaces, line breaks, hyphens, stops and slashes, any number of them. Only marks that make
+// "S = 500" or "S5, 20 samples" ordinary text (= < > , ; and brackets) break a match.
+// Known limits: look-alike letters and digits from other scripts, and a number written in words.
+const GAP = String.raw`[^\p{L}\p{N}=<>,;()]*`
 const BANNED_TEXT = [
-  { name: 'standards body named', re: new RegExp(['I', 'I', 'C', 'R', 'C'].join(SEP), 'iu') },
-  { name: 'standards body named', re: /institute\s+of\s+inspection\W+cleaning\s+(?:and|&)\s+restoration/iu },
-  { name: 'standard number named', re: new RegExp(`(?<![\\p{L}\\p{N}])S${SEP}5\\d{2}(?!\\p{N})`, 'iu') }
+  { name: 'standards body named', re: new RegExp(['I', 'I', 'C', 'R', 'C'].join(GAP), 'iu') },
+  { name: 'standards body named', re: /institute[^\p{L}]*of[^\p{L}]*inspection[^\p{L}]*cleaning[^\p{L}]*(?:and)?[^\p{L}]*restoration/iu },
+  { name: 'standard number named', re: new RegExp(`(?:(?<![\\p{L}\\p{N}])|ansi)S${GAP}5${GAP}\\d${GAP}\\d(?!\\p{N})`, 'iu') }
 ]
 
-// One spelling for every way of typing the same characters: full-width forms folded, accents and
-// invisible characters removed.
+// One spelling for every way of typing the same characters: %20 and &#53; decoded, full-width forms
+// folded, accents and invisible characters removed.
 function foldText(s) {
-  return s.normalize('NFKD').replace(/\p{M}/gu, '').replace(/(?!\s)[\p{Cc}\p{Cf}]/gu, '')
+  return s
+    .replace(/(?:%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m) } catch { return m } })
+    .replace(/&#(x[0-9a-f]{1,6}|\d{1,7});/gi, (m, n) => { try { return String.fromCodePoint(Number(n[0] === 'x' || n[0] === 'X' ? `0${n}` : n)) } catch { return m } })
+    .normalize('NFKD').replace(/\p{M}/gu, '').replace(/(?!\s)[\p{Cc}\p{Cf}]/gu, '')
 }
 
 function stringsIn(value, out = []) {
@@ -57,12 +62,11 @@ function stringsIn(value, out = []) {
   return out
 }
 
-// Every form in which a file can carry text: its path, its raw characters, its raw characters with \uXXXX
-// escapes decoded (a repeated JSON key hides the first value from the parser), and each parsed string.
+// A file's text is its path plus its content: every string of a parsed JSON file, the raw text of any
+// other. Raw JSON needs no scan of its own because rule:json-canonical refuses escapes and repeated keys.
 function bannedIn(rel, text, parsed) {
-  const decoded = text.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
   const found = new Map()
-  for (const form of [rel, text, decoded, ...stringsIn(parsed)]) {
+  for (const form of [rel, ...(parsed === undefined ? [text] : stringsIn(parsed))]) {
     const folded = foldText(form)
     for (const b of BANNED_TEXT) {
       const m = folded.match(b.re)
@@ -72,8 +76,31 @@ function bannedIn(rel, text, parsed) {
   return [...found].map(([name, hit]) => ({ name, hit }))
 }
 
+// Where each kind of source may be published. A list of what is allowed, so a chat link, a blog or a search
+// page is refused without having to be named. To add a host, add it here in a reviewed pull request.
+const GOV_HOSTS = ['gov.au', 'govt.nz', 'gov', 'gov.uk', 'gc.ca', 'canada.ca', 'europa.eu', 'who.int', 'csiro.au', 'branz.co.nz']
+const SOURCE_HOSTS = new Map([
+  ['gov-report', GOV_HOSTS],
+  ['dataset', [...GOV_HOSTS, 'zenodo.org', 'figshare.com', 'datadryad.org', 'osf.io', 'pangaea.de', 'data.mendeley.com', 'dataverse.harvard.edu', 'researchdata.edu.au']],
+  ['patent', ['patents.google.com', 'worldwide.espacenet.com', 'patentscope.wipo.int', 'ipaustralia.gov.au', 'iponz.govt.nz', 'uspto.gov']]
+])
+
+// True when the url is a page (not just a site's front door) on a host allowed for this kind of source.
+// example.org is for the fictional fixtures only.
+function urlAllowed(type, url, fixture) {
+  let u
+  try { u = new URL(url) } catch { return false }
+  const hosts = [...SOURCE_HOSTS.get(type), ...(fixture ? ['example.org'] : [])]
+  return u.protocol === 'https:' && !u.username && (u.pathname.length > 1 || u.search.length > 1) &&
+    hosts.some(h => u.hostname === h || u.hostname.endsWith(`.${h}`))
+}
+
+// A source id that names nothing, or names a model.
+const EMPTY_ID = /^(?:|.{1,2}|n a|none|null|unknown|not known|not available|tba|tbc|tbd|pending|placeholder)$/
+const MODEL_ID = /\b(?:chatgpt|gpt|claude|gemini|grok|copilot|llm|language model|model memory|memory|ai generated)\b/
+
 const ID_FORMATS = {
-  doi: /^10\.\d{4,9}\/\S+$/,
+  doi: /^10\.\d{4,9}\/[^\s#?]*[A-Za-z0-9][^\s#?]*$/,
   pmid: /^[1-9]\d{0,9}$/,
   patent: /^[A-Z]{2}\d{4,12}[A-Z]\d?$/,
   // An internal job reference: capitals, digits and hyphens, at least one digit, no spaces. A name or a
@@ -101,27 +128,29 @@ function validateAgainstSchema(schema, value, path = '') {
   }
   if (schema.enum && !schema.enum.includes(value)) errs.push(`${at}: "${value}" is not one of ${schema.enum.join(', ')}`) // rule:schema-enum
   if (typeof value === 'string') {
-    if (schema.minLength != null && value.length < schema.minLength) errs.push(`${at}: ${value.length} characters, minimum ${schema.minLength}`)
-    if (schema.maxLength != null && value.length > schema.maxLength) errs.push(`${at}: ${value.length} characters, limit ${schema.maxLength}${path === 'statement' ? ' (a statement is a paraphrase; a long one is likely copied text)' : ''}`) // rule:max-length
+    const length = [...value].length
+    const filled = [...value.trim()].length
+    if (schema.minLength != null && filled < schema.minLength) errs.push(`${at}: ${filled} characters, minimum ${schema.minLength}`) // rule:schema-min-length
+    if (schema.maxLength != null && length > schema.maxLength) errs.push(`${at}: ${length} characters, limit ${schema.maxLength}${path === 'statement' ? ' (a statement is a paraphrase; a long one is likely copied text)' : ''}`) // rule:max-length
     if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value)) errs.push(`${at}: "${value}" does not match ${schema.pattern}`) // rule:schema-pattern
   }
   if (typeof value === 'number') {
-    if (schema.minimum != null && value < schema.minimum) errs.push(`${at}: ${value} is below ${schema.minimum}`)
-    if (schema.maximum != null && value > schema.maximum) errs.push(`${at}: ${value} is above ${schema.maximum}`)
+    if (schema.minimum != null && value < schema.minimum) errs.push(`${at}: ${value} is below ${schema.minimum}`) // rule:schema-minimum
+    if (schema.maximum != null && value > schema.maximum) errs.push(`${at}: ${value} is above ${schema.maximum}`) // rule:schema-maximum
   }
   if (Array.isArray(value)) {
     if (schema.minItems != null && value.length < schema.minItems) errs.push(`${at}: ${value.length} entries, minimum ${schema.minItems}`) // rule:schema-min-items
-    if (schema.maxItems != null && value.length > schema.maxItems) errs.push(`${at}: ${value.length} entries, maximum ${schema.maxItems}`)
+    if (schema.maxItems != null && value.length > schema.maxItems) errs.push(`${at}: ${value.length} entries, maximum ${schema.maxItems}`) // rule:schema-max-items
     if (schema.items) value.forEach((v, i) => errs.push(...validateAgainstSchema(schema.items, v, `${at}[${i}]`))) // rule:schema-items
   }
   if (typeOf(value) === 'object') {
     for (const key of schema.required || []) {
-      if (!(key in value)) errs.push(`${path ? path + '.' : ''}${key}: required field missing`) // rule:schema-required
+      if (!Object.hasOwn(value, key)) errs.push(`${path ? path + '.' : ''}${key}: required field missing`) // rule:schema-required
     }
     const props = schema.properties || {}
     for (const [key, v] of Object.entries(value)) {
       const sub = path ? `${path}.${key}` : key
-      if (props[key]) errs.push(...validateAgainstSchema(props[key], v, sub))
+      if (Object.hasOwn(props, key)) errs.push(...validateAgainstSchema(props[key], v, sub))
       else if (schema.additionalProperties === false) errs.push(`${sub}: field not allowed by the schema`) // rule:schema-additional
     }
   }
@@ -137,7 +166,7 @@ function normaliseStatement(s) {
 function walk(dir, out = []) {
   for (const name of readdirSync(dir).sort()) {
     const p = join(dir, name)
-    if (statSync(p).isDirectory()) walk(p, out)
+    if (lstatSync(p).isDirectory()) walk(p, out)
     else out.push(p)
   }
   return out
@@ -155,15 +184,18 @@ function checkItem(item, schema, where) {
   const src = item.source
 
   // Source type first, so a model-sourced item is named as such rather than as a schema miss.
-  if (typeOf(src) !== 'object' || src.type == null || src.type === '') {
+  if (typeOf(src) !== 'object' || typeof src.type !== 'string' || !src.type.trim()) {
     errs.push('source.type is missing: every item needs a primary source') // rule:source-type-missing
-  } else if (MODEL_SOURCE_TYPES.has(String(src.type).trim().toLowerCase())) {
+  } else if (MODEL_SOURCE_TYPES.has(src.type.trim().toLowerCase())) {
     errs.push(`source.type "${src.type}" is an AI model or memory; that is a lead, not evidence`) // rule:source-type-model
   }
 
   errs.push(...validateAgainstSchema(schema, item)) // rule:schema
 
-  if (typeOf(src) === 'object' && typeof src.id === 'string') {
+  if (typeOf(src) === 'object' && typeof src.type === 'string' && typeof src.id === 'string') {
+    const words = normaliseStatement(src.id)
+    if (EMPTY_ID.test(words)) errs.push(`source.id "${src.id}" does not identify a source`) // rule:id-empty
+    if (MODEL_ID.test(words)) errs.push(`source.id "${src.id}" names an AI model or memory; that is a lead, not evidence`) // rule:id-model
     const fmt = ID_FORMATS[src.type]
     if (src.type === 'doi' && !fmt.test(src.id)) errs.push(`source.id "${src.id}" is not a well-formed DOI (10.<registrant>/<suffix>, no https:// prefix)`) // rule:doi-format
     if (src.type === 'pmid' && !fmt.test(src.id)) errs.push(`source.id "${src.id}" is not a PMID (digits only)`) // rule:pmid-format
@@ -175,7 +207,9 @@ function checkItem(item, schema, where) {
     if (src.type === 'own-job-record' && hasUrl) errs.push('source.url must be absent or null for an own-job-record; job records are private') // rule:job-record-url
     if (src.type && src.type !== 'own-job-record' && !hasUrl) errs.push(`source.url is required for a ${src.type} source`) // rule:url-required
     if (src.type === 'doi' && hasUrl && typeof src.id === 'string' && src.url !== `https://doi.org/${src.id}`) errs.push(`source.url must be https://doi.org/${src.id}`) // rule:doi-url
-    if (src.type === 'pmid' && hasUrl && typeof src.id === 'string' && !new RegExp(`^https://pubmed\\.ncbi\\.nlm\\.nih\\.gov/${src.id}/?$`).test(src.url)) errs.push(`source.url must be https://pubmed.ncbi.nlm.nih.gov/${src.id}/`) // rule:pmid-url
+    if (src.type === 'pmid' && hasUrl && typeof src.id === 'string' && src.url.replace(/\/$/, '') !== `https://pubmed.ncbi.nlm.nih.gov/${src.id}`) errs.push(`source.url must be https://pubmed.ncbi.nlm.nih.gov/${src.id}/`) // rule:pmid-url
+    if (hasUrl && SOURCE_HOSTS.has(src.type) && !urlAllowed(src.type, src.url, where.fixture)) errs.push(`source.url "${src.url}" is not a page on a host allowed for a ${src.type} source (SOURCE_HOSTS in scripts/check-ip-evidence.mjs)`) // rule:url-host
+    if (src.type === 'patent' && hasUrl && typeof src.id === 'string' && !src.url.includes(src.id.replace(/\D*\d?$/, '').replace(/^\D+/, ''))) errs.push(`source.url does not carry the patent number ${src.id}`) // rule:patent-url
   }
 
   // Australian and New Zealand first (Phill, 19/12/2026): a source from elsewhere must say how it applies here.
@@ -202,6 +236,8 @@ function checkItem(item, schema, where) {
   if (typeof item.verified_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.verified_at)) {
     if (!isRealDate(item.verified_at)) errs.push(`verified_at "${item.verified_at}" is not a real date`) // rule:date-real
     else if (item.verified_at > new Date().toISOString().slice(0, 10)) errs.push(`verified_at "${item.verified_at}" is in the future`) // rule:date-future
+    const last = Array.isArray(item.verified_by) ? item.verified_by.map(v => (v && typeof v.at === 'string' ? v.at : '')).sort().at(-1) : ''
+    if (last && item.verified_at < last) errs.push(`verified_at "${item.verified_at}" is before the last check on ${last}`) // rule:date-order
   }
 
   if (typeof item.id === 'string') {
@@ -216,17 +252,25 @@ function checkItem(item, schema, where) {
 function checkStore(root, schemaPath = SCHEMA_PATH) {
   if (!existsSync(root) || !statSync(root).isDirectory()) return { setupError: `root ${root} does not exist` }
   if (!existsSync(schemaPath)) return { setupError: `schema ${schemaPath} does not exist` }
-  const schema = JSON.parse(readFileSync(schemaPath, 'utf8'))
+  let schema
+  try { schema = JSON.parse(readFileSync(schemaPath, 'utf8')) } catch (e) { return { setupError: `schema ${schemaPath} cannot be read (${e.message})` } }
   const errors = []
   const items = []
   const seen = new Map()
 
   for (const abs of walk(root)) {
     const rel = relative(root, abs).split(/[\\/]/).join('/')
+    if (!lstatSync(abs).isFile()) {
+      errors.push(`${rel}: not a regular file; links are not followed`) // rule:regular-file
+      continue
+    }
     const text = readFileSync(abs, 'utf8')
     let item, parseError
     if (rel.endsWith('.json')) { try { item = JSON.parse(text) } catch (e) { parseError = e } }
     for (const b of bannedIn(rel, text, item)) errors.push(`${rel}: ${b.name} ("${b.hit}"); standard text and its numbers stay out of the evidence store`) // rule:banned-text
+    // One way to write a file: no escapes, no repeated keys (the parser keeps only the last one).
+    const canonical = item === undefined ? text : JSON.stringify(item, null, 2)
+    if (text !== canonical && text !== `${canonical}\n`) errors.push(`${rel}: not in the one accepted JSON form (JSON.stringify with 2 spaces: no escapes, no repeated keys)`) // rule:json-canonical
     if (rel === 'schema.json' || rel === 'README.md') continue
 
     const parts = rel.split('/')
@@ -244,8 +288,8 @@ function checkStore(root, schemaPath = SCHEMA_PATH) {
     const errs = checkItem(item, schema, where)
     for (const e of errs) errors.push(`${rel}: ${e}`)
 
-    if (item && typeof item === 'object' && item.source && typeof item.source.id === 'string' && typeof item.statement === 'string') {
-      const key = `${String(item.source.type)}|${item.source.id.trim().toLowerCase()}|${normaliseStatement(item.statement)}`
+    if (item && typeof item === 'object' && typeOf(item.source) === 'object' && typeof item.source.type === 'string' && typeof item.source.id === 'string' && typeof item.statement === 'string') {
+      const key = `${item.source.type}|${item.source.id.trim().toLowerCase()}|${normaliseStatement(item.statement)}`
       if (seen.has(key)) errors.push(`${rel}: duplicate of ${seen.get(key)} (same source id and statement)`) // rule:duplicate
       else seen.set(key, rel)
     }
