@@ -18,6 +18,8 @@
     "test:unit": "node --import tsx --test \"tests/unit/*.test.mjs\"",
     "test:api": "node scripts/smoke-test.mjs",
     "test:integration": "node scripts/unite/test-integration.mjs",
+    "check:ip-evidence": "node scripts/check-ip-evidence.mjs",
+    "test:ip-evidence": "node --test tests/unit/ip-evidence-check.test.mjs && node scripts/unite/mutate-ip-evidence.mjs",
     "test:harness": "node --test tests/harness/harness.test.mjs tests/harness/line-endings.test.mjs"
   },
   "dependencies": {
