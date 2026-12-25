@@ -1,0 +1,40 @@
+{
+  "schema": "done/1",
+  "work_id": "w_4dd034d7286d",
+  "version": 1,
+  "supersedes": null,
+  "goal": "PR 17 gate: both round-1 findings fixed as whole classes with tests that fail on 92d0ed7, conflict with main resolved keeping main outside the ip-evidence files, then one evidence journey prepared on a stacked branch",
+  "created_at_utc": "2026-12-25T07:01:38Z",
+  "identity_key": "uni-4120-primary-source-gate@/Volumes/Mini Mini 2T Storage/worktrees/uni-4120-candidate-92d0ed7/.git",
+  "baseline_observed": {
+    "head": "92d0ed7cd2ab81edde7af0272b264e0fada6e361",
+    "branch": "uni-4120-primary-source-gate",
+    "dirty_count": 0
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "The gate tests and the mutation check pass on this machine, whose temp folder is a symlink",
+      "recipe": "npm run test:ip-evidence",
+      "timeout": 600
+    },
+    {
+      "id": "C2",
+      "text": "The committed store passes the check and is not empty",
+      "recipe": "npm run check:ip-evidence",
+      "timeout": 60
+    },
+    {
+      "id": "C4",
+      "text": "Type check passes",
+      "recipe": "npm run typecheck",
+      "timeout": 600
+    },
+    {
+      "id": "C5",
+      "text": "The full unit suite passes",
+      "recipe": "npm run test:unit",
+      "timeout": 900
+    }
+  ]
+}

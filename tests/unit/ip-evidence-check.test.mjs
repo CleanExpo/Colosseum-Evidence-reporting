@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -184,6 +184,80 @@ test('an item naming the standards body fails', () => {
 test('any file naming a standard number fails', () => {
   expectFail({ ...at(goodItem()), 'README.md': 'Notes copied from S520 section 9.\n' }, /README\.md: standard number named/)
 })
+
+// The banned text in every spelling found by the round-1 review of 92d0ed7, and the rest of that class.
+const said = s => at(goodItem({ statement: `Fictional fixture: an invented line that mentions ${s} and a made-up drying job.` }))
+for (const [label, s] of [
+  ['lower case', 's520'], ['hyphen', 'S-520'], ['en dash', 'S\u2013500'], ['space', 's 540'], ['two spaces', 'S  520'],
+  ['underscore', 'S_520'], ['full stop', 'S.520'], ['full-width digits', 'S\uFF15\uFF12\uFF10'], ['zero-width space', 'S\u200B520'],
+  ['soft hyphen', 'S5\u00AD20'], ['line break', 'S\n520'], ['edition suffix', 's520:2099'], ['trailing letter', 'S520a'], ['ANSI prefix', 'ansi/s500']
+]) {
+  test(`a standard number typed with ${label} fails`, () => expectFail(said(s), /standard number named/))
+}
+for (const [label, s] of [
+  ['lower case', 'iicrc'], ['full stops', 'I.I.C.R.C.'], ['spaces', 'I I C R C'], ['full-width letters', '\uFF29\uFF29\uFF23\uFF32\uFF23'],
+  ['zero-width space', 'II\u200BCRC'], ['its name in full', 'the Institute of Inspection, Cleaning and Restoration Certification']
+]) {
+  test(`the standards body typed with ${label} fails`, () => expectFail(said(s), /standards body named/))
+}
+
+test('a standard number hidden by a JSON escape fails', () => {
+  const item = goodItem()
+  const raw = JSON.stringify(item).replace('made-up wall', '\\u0053520 wall')
+  expectFail({ [`_fixtures/fx-topic/${item.id}.json`]: raw }, /standard number named \("S520"\)/)
+})
+
+test('a standard number escaped inside a repeated key fails', () => {
+  const item = goodItem()
+  const raw = JSON.stringify(item).replace('{', '{"statement":"Copied from \\u0053520 in a fictional way.",')
+  expectFail({ [`_fixtures/fx-topic/${item.id}.json`]: raw }, /standard number named/)
+})
+
+test('a standard number in a file name fails', () => {
+  expectFail({ ...at(goodItem()), 'fx-topic/s520.txt': 'fictional\n' }, /s520\.txt: standard number named/)
+})
+
+test('ordinary numbers and words near the banned forms pass', () => {
+  const { code, out } = runOn(said('samples of 500 mL, S5 and S50 and S5200 labels, gas 520 and S = 500 square metres'))
+  assert.equal(code, 0, out)
+})
+
+test('a file that is not valid JSON fails', () => {
+  expectFail({ ...at(goodItem()), '_fixtures/fx-topic/fx-broken.json': '{ "id": ' }, /fx-broken\.json: not valid JSON/)
+})
+
+// ---------- the check always runs (round-1 review of 92d0ed7: a symlinked start path exited 0 unchecked) ----------
+
+test('started through a symlinked path, a bad store still fails and a good one is still counted', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ip-evidence-link-'))
+  try {
+    const link = join(dir, 'linked-scripts')
+    symlinkSync(dirname(SCRIPT), link)
+    const viaLink = join(link, 'check-ip-evidence.mjs')
+    const item = goodItem()
+    const store = join(dir, 'store')
+    mkdirSync(join(store, '_fixtures', 'fx-topic'), { recursive: true })
+    const file = join(store, '_fixtures', 'fx-topic', `${item.id}.json`)
+    writeFileSync(file, JSON.stringify({ ...item, source: { ...item.source, type: 'memory' } }))
+    const bad = spawnSync(process.execPath, [viaLink, '--root', store], { encoding: 'utf8' })
+    assert.equal(bad.status, 1, `expected exit 1, got ${bad.status}\n${bad.stdout}\n${bad.stderr}`)
+    assert.match(bad.stderr, /that is a lead, not evidence/)
+    writeFileSync(file, JSON.stringify(item))
+    const good = spawnSync(process.execPath, [viaLink, '--root', store], { encoding: 'utf8' })
+    assert.equal(good.status, 0, good.stderr)
+    assert.match(good.stdout, /1 item\(s\)/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+for (const args of [['--root=/nowhere'], ['--root'], ['--rot', '/nowhere'], ['/nowhere']]) {
+  test(`arguments "${args.join(' ')}" stop with exit 2 instead of checking the default store`, () => {
+    const r = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' })
+    assert.equal(r.status, 2, `${r.stdout}\n${r.stderr}`)
+    assert.match(r.stderr, /usage/)
+  })
+}
 
 // ---------- placement ----------
 

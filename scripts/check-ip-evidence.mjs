@@ -15,26 +15,62 @@
 // Exit 0: every item passes. Exit 1: at least one violation. Exit 2: nothing was checked or the
 // setup is broken (missing root, missing schema, zero items). An empty scan is never a pass.
 //
+// This file is a command, not a module: it always runs its check when started. It used to run only when
+// its start path matched its real path, so a symlinked path (macOS temp folders) exited 0 having checked
+// nothing. Do not import it and do not add a start-path test back.
+//
 // Each rule's test sits on one line tagged `rule:<name>`; scripts/unite/mutate-ip-evidence.mjs
 // switches each one off in a copy and proves a test fails.
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join, relative, basename, dirname } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-export const SCHEMA_PATH = join(SCRIPT_DIR, '..', 'ip-evidence', 'schema.json')
-export const DEFAULT_ROOT = join(SCRIPT_DIR, '..', 'ip-evidence')
+const SCHEMA_PATH = join(SCRIPT_DIR, '..', 'ip-evidence', 'schema.json')
+const DEFAULT_ROOT = join(SCRIPT_DIR, '..', 'ip-evidence')
 
 // Source types that mean "an AI model said so". Named so the error says why, not just "not in enum".
 const MODEL_SOURCE_TYPES = new Set(['model', 'llm', 'memory', 'ai', 'ai-model', 'chatbot', 'gpt', 'chatgpt', 'claude', 'gemini'])
 
 // The IICRC standards may not be fed into AI tooling or reproduced (estate rule). No file in the store
-// may name them: the body itself, or an S5xx standard number such as S500 or S520.
+// may name them: the body itself, or an S5xx standard number such as S500 or S520, however it is typed.
+// The patterns run on text that foldText() has already normalised, and allow separators between the parts.
+// Known limits: look-alike letters from another alphabet, and a number written in words, are not caught.
+const SEP = String.raw`[\s\p{Pd}_.]{0,3}`
 const BANNED_TEXT = [
-  { name: 'standards body named', re: /\bIICRC\b/i },
-  { name: 'standard number named', re: /\b(?:ANSI\s*\/\s*)?S\s?5\d{2}\b/ }
+  { name: 'standards body named', re: new RegExp(['I', 'I', 'C', 'R', 'C'].join(SEP), 'iu') },
+  { name: 'standards body named', re: /institute\s+of\s+inspection\W+cleaning\s+(?:and|&)\s+restoration/iu },
+  { name: 'standard number named', re: new RegExp(`(?<![\\p{L}\\p{N}])S${SEP}5\\d{2}(?!\\p{N})`, 'iu') }
 ]
+
+// One spelling for every way of typing the same characters: full-width forms folded, accents and
+// invisible characters removed.
+function foldText(s) {
+  return s.normalize('NFKD').replace(/\p{M}/gu, '').replace(/(?!\s)[\p{Cc}\p{Cf}]/gu, '')
+}
+
+function stringsIn(value, out = []) {
+  if (typeof value === 'string') out.push(value)
+  else if (Array.isArray(value)) value.forEach(v => stringsIn(v, out))
+  else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) { out.push(k); stringsIn(v, out) }
+  return out
+}
+
+// Every form in which a file can carry text: its path, its raw characters, its raw characters with \uXXXX
+// escapes decoded (a repeated JSON key hides the first value from the parser), and each parsed string.
+function bannedIn(rel, text, parsed) {
+  const decoded = text.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  const found = new Map()
+  for (const form of [rel, text, decoded, ...stringsIn(parsed)]) {
+    const folded = foldText(form)
+    for (const b of BANNED_TEXT) {
+      const m = folded.match(b.re)
+      if (m && !found.has(b.name)) found.set(b.name, m[0])
+    }
+  }
+  return [...found].map(([name, hit]) => ({ name, hit }))
+}
 
 const ID_FORMATS = {
   doi: /^10\.\d{4,9}\/\S+$/,
@@ -54,7 +90,7 @@ function typeOf(v) {
   return typeof v
 }
 
-export function validateAgainstSchema(schema, value, path = '') {
+function validateAgainstSchema(schema, value, path = '') {
   const errs = []
   const at = path || '(item)'
   if (schema.type) {
@@ -94,7 +130,7 @@ export function validateAgainstSchema(schema, value, path = '') {
 
 // ---------- the store ----------
 
-export function normaliseStatement(s) {
+function normaliseStatement(s) {
   return String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 }
 
@@ -113,7 +149,7 @@ function isRealDate(s) {
 }
 
 // Checks one parsed item. `where` says which folder it sits in; returns a list of error strings.
-export function checkItem(item, schema, where) {
+function checkItem(item, schema, where) {
   const errs = []
   if (typeOf(item) !== 'object') return ['not a JSON object']
   const src = item.source
@@ -177,7 +213,7 @@ export function checkItem(item, schema, where) {
   return errs
 }
 
-export function checkStore(root, schemaPath = SCHEMA_PATH) {
+function checkStore(root, schemaPath = SCHEMA_PATH) {
   if (!existsSync(root) || !statSync(root).isDirectory()) return { setupError: `root ${root} does not exist` }
   if (!existsSync(schemaPath)) return { setupError: `schema ${schemaPath} does not exist` }
   const schema = JSON.parse(readFileSync(schemaPath, 'utf8'))
@@ -188,10 +224,9 @@ export function checkStore(root, schemaPath = SCHEMA_PATH) {
   for (const abs of walk(root)) {
     const rel = relative(root, abs).split(/[\\/]/).join('/')
     const text = readFileSync(abs, 'utf8')
-    for (const b of BANNED_TEXT) {
-      const m = text.match(b.re)
-      if (m) errors.push(`${rel}: ${b.name} ("${m[0]}"); standard text and its numbers stay out of the evidence store`) // rule:banned-text
-    }
+    let item, parseError
+    if (rel.endsWith('.json')) { try { item = JSON.parse(text) } catch (e) { parseError = e } }
+    for (const b of bannedIn(rel, text, item)) errors.push(`${rel}: ${b.name} ("${b.hit}"); standard text and its numbers stay out of the evidence store`) // rule:banned-text
     if (rel === 'schema.json' || rel === 'README.md') continue
 
     const parts = rel.split('/')
@@ -202,8 +237,10 @@ export function checkStore(root, schemaPath = SCHEMA_PATH) {
       continue
     }
     const where = { topic: tail[0], file: tail[1], fixture }
-    let item
-    try { item = JSON.parse(text) } catch (e) { errors.push(`${rel}: not valid JSON (${e.message})`); continue }
+    if (parseError) {
+      errors.push(`${rel}: not valid JSON (${parseError.message})`) // rule:json-valid
+      continue
+    }
     const errs = checkItem(item, schema, where)
     for (const e of errs) errors.push(`${rel}: ${e}`)
 
@@ -217,7 +254,7 @@ export function checkStore(root, schemaPath = SCHEMA_PATH) {
   return { errors, items }
 }
 
-export function summarise(items) {
+function summarise(items) {
   const rows = new Map()
   for (const it of items) {
     const key = `${it.fixture ? '_fixtures/' : ''}${it.topic}`
@@ -235,12 +272,13 @@ export function summarise(items) {
 }
 
 function main(argv) {
-  let root = DEFAULT_ROOT
-  const i = argv.indexOf('--root')
-  if (i >= 0) {
-    if (!argv[i + 1]) { console.error('usage: check-ip-evidence.mjs [--root <dir>]'); return 2 }
-    root = argv[i + 1]
+  // Anything but the one known form stops here: `--root=<dir>` used to be ignored, so the default store was
+  // checked and reported instead of the one asked for.
+  if (argv.length && !(argv.length === 2 && argv[0] === '--root' && argv[1])) {
+    console.error('usage: check-ip-evidence.mjs [--root <dir>]')
+    return 2
   }
+  const root = argv.length ? argv[1] : DEFAULT_ROOT
   const res = checkStore(root)
   if (res.setupError) { console.error(`check:ip-evidence: ${res.setupError}`); return 2 }
   const { errors, items } = res
@@ -264,4 +302,4 @@ function main(argv) {
   return 0
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exit(main(process.argv.slice(2)))
+process.exit(main(process.argv.slice(2)))
