@@ -37,6 +37,8 @@ jobs:
       - run: npm run test:unit
       - name: IP evidence primary-source gate (UNI-4120; AI memory is a lead, not evidence)
         run: npm run check:ip-evidence
+      - name: IP evidence run receipts (every model named in verified_by has a saved run for the exact item)
+        run: npm run check:ip-receipts
       - name: IP evidence gate mutation check (each rule switched off must fail a test)
         run: node scripts/unite/mutate-ip-evidence.mjs
       - name: Done checks C1 (safety-net documents) and C4 (promise map)

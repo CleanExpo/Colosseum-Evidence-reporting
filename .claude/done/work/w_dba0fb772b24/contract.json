@@ -1,0 +1,34 @@
+{
+  "schema": "done/1",
+  "work_id": "w_dba0fb772b24",
+  "version": 1,
+  "supersedes": null,
+  "goal": "The first two real IP evidence items reach main through one draft PR holding the 12 reviewed files plus only this job's own contract record",
+  "created_at_utc": "2026-12-26T02:53:08Z",
+  "identity_key": "uni-4120-items-to-main@/Volumes/Mini Mini 2T Storage/worktrees/uni-4120-candidate-92d0ed7/.git/worktrees/uni-4120-items-to-main",
+  "baseline_observed": {
+    "head": "1089ee8e9584d4702afd7225368944913f541a59",
+    "branch": "uni-4120-items-to-main",
+    "dirty_count": 0
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "HEAD contains main 909aed6 and reviewed commit 242bd0d, and every file outside this job's contract folder is identical to 242bd0d",
+      "recipe": "git merge-base --is-ancestor 909aed6ccc0fa92dda30a0ac84c6b821fb0b4515 HEAD && git merge-base --is-ancestor 242bd0dbe0b949db93d82f4c034f64d38aabc455 HEAD && git diff --quiet 242bd0dbe0b949db93d82f4c034f64d38aabc455 HEAD -- . ':(exclude).claude/done/work/w_dba0fb772b24'",
+      "timeout": 60
+    },
+    {
+      "id": "C3",
+      "text": "The evidence store check passes with 2 real items",
+      "recipe": "npm run check:ip-evidence > /tmp/uni4120-store.txt 2>&1 && cat /tmp/uni4120-store.txt && grep -Eq '[(]5 item[(]s[)]: 2 real, 3 fictional fixture[)]' /tmp/uni4120-store.txt",
+      "timeout": 60
+    },
+    {
+      "id": "C4",
+      "text": "Every model named in verified_by has a matching run receipt",
+      "recipe": "npm run check:ip-receipts",
+      "timeout": 60
+    }
+  ]
+}

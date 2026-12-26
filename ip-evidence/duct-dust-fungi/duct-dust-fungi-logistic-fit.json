@@ -1,0 +1,36 @@
+{
+  "id": "duct-dust-fungi-logistic-fit",
+  "topic": "duct-dust-fungi",
+  "kind": "equation",
+  "statement": "In a test duct dosed with dust, a logistic curve of log10 colony count against hours was fitted to 18 combinations of duct lining, air temperature (22 to 32 °C) and humidity (45 to 85% RH), sampled daily for 5 days. Adjusted R² ran from 0.71 to 0.99 and the bias factor from 0.99 to 1.03. The study did not look beyond 5 days.",
+  "source": {
+    "type": "doi",
+    "id": "10.1007/s12273-020-0693-3",
+    "url": "https://doi.org/10.1007/s12273-020-0693-3",
+    "title": "Dust accumulated fungi in air-conditioning system: Findings based on field and laboratory experiments",
+    "year": 2021,
+    "access": "open"
+  },
+  "quantitative": {
+    "equation": "lg(N) = A + C / (1 + exp(-B * (t - M)))",
+    "units": "N in CFU/g; t and M in h; B in 1/h; A and C in log10(CFU/g)",
+    "detection_limit": null,
+    "uncertainty": "accuracy factor 1.03 to 1.12 across the 18 fits"
+  },
+  "jurisdiction": "international",
+  "jurisdiction_note": "not yet checked for AU/NZ. The work was led from China and one author is at an Australian university; the paper names no Australian or New Zealand test site. Check duct materials, climate and dust before relying on it there.",
+  "in_model_baseline": true,
+  "verified_by": [
+    {
+      "family": "claude",
+      "model": "claude-opus-5-6",
+      "at": "2026-12-25"
+    },
+    {
+      "family": "gpt",
+      "model": "gpt-6.3-astra",
+      "at": "2026-12-25"
+    }
+  ],
+  "verified_at": "2026-12-25"
+}

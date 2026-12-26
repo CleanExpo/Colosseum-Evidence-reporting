@@ -1,0 +1,10 @@
+{
+  "schema": "done/1",
+  "work_id": "w_dba0fb772b24",
+  "contract_digest": "60ad43e63eaac46ba6bc7fce0a68516bebf9e36592bd4f9e8de65cd92110188d",
+  "baseline_head": "1089ee8e9584d4702afd7225368944913f541a59",
+  "identity_key": "uni-4120-items-to-main@/Volumes/Mini Mini 2T Storage/worktrees/uni-4120-candidate-92d0ed7/.git/worktrees/uni-4120-items-to-main",
+  "locked_at_utc": "2026-12-26T02:53:28Z",
+  "criteria_count": 3,
+  "recipe_pins": {}
+}

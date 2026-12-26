@@ -1,0 +1,80 @@
+{
+  "item": "duct-dust-fungi-logistic-fit",
+  "checked_sha256": "6f783bf837c5aaf8b7190cae15766bc0f2d409c8d52148d4f8efb5b45764609e",
+  "source": {
+    "type": "doi",
+    "id": "10.1007/s12273-020-0693-3",
+    "url": "https://doi.org/10.1007/s12273-020-0693-3",
+    "title": "Dust accumulated fungi in air-conditioning system: Findings based on field and laboratory experiments",
+    "year": 2021,
+    "access": "open"
+  },
+  "source_file": {
+    "what": "PMC7501501.1.pdf from the PMC open data bucket",
+    "sha256": "267632205135ad4795a34381d6caf09b2fad8adbcc982ebe2842e1f530e98881"
+  },
+  "checks": [
+    {
+      "run": "check-claude",
+      "family": "claude",
+      "model_reported_by_cli": "claude-opus-5-6",
+      "started_at": "2026-12-25T07:25:41+00:00",
+      "seconds": 13,
+      "exit": 0,
+      "input_sha256": "99fc2de4f2eac444124f24b0a6c10c9cbdc7141c7c8e850ab2f53f5567932872",
+      "output_sha256": "0d5c926cc340bbb8df806d816ca7a83286d7d74849617c88224cd6031f909cb1",
+      "raw_output_sha256": "404a806491ee1d15e614ec722afab41c936ee886c63ec5be01939eddad75a324",
+      "answer": "{\"items\":[{\"id\":\"duct-dust-fungi-logistic-fit\",\"supported\":true,\"copied\":false,\"where\":\"Eq. (2); Section 2.2, Tables 2 and 3; Section 3.3.1, Table 10; Section 4 (closing paragraph)\",\"reason\":\"The equation and units match Eq. (2), and Table 10 lists 18 fits with adjusted R² 0.7118–0.9877, Bf 0.9857–1.0328 and Af 1.0337–1.1234, which round to the stated ranges. Daily sampling to day 5 and the 5-day limit are both stated.\"},{\"id\":\"duct-dust-fungi-factor-ranking\",\"supported\":true,\"copied\":false,\"where\":\"Section 3.2, Tables 8 and 9; Section 4, conclusion (4)\",\"reason\":\"The L27 design gives the order duct material, time, relative humidity, temperature, with higher colony counts on galvanised sheet. Table 9 gives P values of about 0.0001, 0.0002 and 0.004 for material, time and humidity, and 0.014 for temperature, consistent with the stated thresholds.\"},{\"id\":\"duct-dust-left-after-cleaning\",\"supported\":false,\"copied\":false,\"where\":\"Section 2.1, Table 1; Section 3.1.1, Table 5\",\"reason\":\"The dust and fungi ranges, the cleaning of all segments except the filter screen, the three 100 cm² wipes per section and the single sampling date all match. The part not supported is 'This is one site': the paper says only that measurements were made in two rooms, an auditorium and a VIP room with independent AC systems, and never states that they share a building or site.\"}]}"
+    },
+    {
+      "run": "check-gpt",
+      "family": "gpt",
+      "model_reported_by_cli": "gpt-6.3-astra",
+      "started_at": "2026-12-25T07:25:41+00:00",
+      "seconds": 15,
+      "exit": 0,
+      "input_sha256": "99fc2de4f2eac444124f24b0a6c10c9cbdc7141c7c8e850ab2f53f5567932872",
+      "output_sha256": "dd7a347129de38f721dd211a4d2ce28cadfcfa8c5c305b8954f6e4b7814a11bb",
+      "raw_output_sha256": "490eb0c7513e61e50be8a2fdb711d2f3b57a6e03fc33b47805aaf7c62531dbb0",
+      "answer": "{\"items\":[{\"id\":\"duct-dust-fungi-logistic-fit\",\"supported\":true,\"copied\":false,\"where\":\"Sections 2.2, 2.3, 3.3.1 and 4; Tables 2, 3 and 10; Equation (2)\",\"reason\":\"The equation and parameter units match the paper. Across 18 fits, adjusted R² spans 0.7118–0.9877, bias factor 0.9857–1.0328 and accuracy factor 1.0337–1.1234, consistent with the stated rounding and five-day observation period.\"},{\"id\":\"duct-dust-fungi-factor-ranking\",\"supported\":true,\"copied\":false,\"where\":\"Sections 3.2 and 4, conclusions (3) and (4); Tables 8 and 9\",\"reason\":\"The authors explicitly rank material above time, humidity and temperature, and report higher counts on galvanised iron. The 27 experimental runs and all four significance thresholds agree with the tables.\"},{\"id\":\"duct-dust-left-after-cleaning\",\"supported\":false,\"copied\":false,\"where\":\"Sections 2.1 and 3.1.1; Tables 1 and 5\",\"reason\":\"The cleaning exclusions, sampling date, wipe areas and reported mean ranges are supported. However, the paper identifies two rooms with independent systems without explicitly establishing that both were at one site.\"}]}"
+    }
+  ],
+  "baseline_probes": [
+    {
+      "run": "baseline-claude",
+      "family": "claude",
+      "model_reported_by_cli": "claude-opus-5-6",
+      "started_at": "2026-12-25T07:30:54+00:00",
+      "seconds": 9,
+      "exit": 0,
+      "input_sha256": "429c41d971b13c2a63578774474ec51f7dcf0ad2ba375ebea31cfa28fd4d42f1",
+      "output_sha256": "38ef3a0ad298a1d3644c9865091d5ed1c09fc1a4cc1a3284ba0f2647ae6dac00",
+      "raw_output_sha256": "fe82d2bffdc80585a7f259e9ba855e786e676057e0389a194be376f8c3c5fe49",
+      "answer": "{\"answers\":[{\"q\":1,\"answer\":\"Growth is usually modelled with predictive-microbiology methods. A primary model describes counts (log CFU) against time as a sigmoid curve with lag, exponential and stationary phases; common choices are the logistic, modified Gompertz, Baranyi-Roberts and Richards equations. A secondary model then relates the primary parameters (maximum specific growth rate, lag time, maximum population) to temperature and relative humidity or water activity, for example Ratkowsky square-root, Arrhenius-type, cardinal or polynomial response-surface models. Fit is typically judged by R2, RMSE, and the bias factor (Bf) and accuracy factor (Af), where values near 1 indicate good agreement. The specific goodness-of-fit and bias values reported for a logistic model fitted to duct-dust fungal counts at 22 to 32 °C and 45 to 85% relative humidity: not known.\",\"figures_known\":false},{\"q\":2,\"answer\":\"The specific order of influence reported by an orthogonal experiment on these four factors, and which differences were statistically significant: not known. In general, such experiments rank factors by range analysis and test significance by analysis of variance. The wider literature identifies moisture (relative humidity or water activity of the dust and lining) as a principal control on fungal growth in ducts, with temperature, time, and lining material and its soiling also having an effect, but this is general background and not the reported ranking.\",\"figures_known\":false},{\"q\":3,\"answer\":\"The specific mean residual dust loads (g/m2) and culturable fungal counts (CFU/cm2) measured on supply ducts and surface coolers after cleaning of an air handling unit: not known. In general, cleaning lowers surface dust and culturable fungi, but residues can remain, and cooling coils and other wet components can be recolonised because of condensate moisture. Results also depend on the sampling method (for example vacuum, wipe, swab or contact plate), so values from different studies are not directly comparable.\",\"figures_known\":false}]}"
+    },
+    {
+      "run": "baseline-gpt",
+      "family": "gpt",
+      "model_reported_by_cli": "gpt-6.3-astra",
+      "started_at": "2026-12-25T07:30:54+00:00",
+      "seconds": 11,
+      "exit": 0,
+      "input_sha256": "429c41d971b13c2a63578774474ec51f7dcf0ad2ba375ebea31cfa28fd4d42f1",
+      "output_sha256": "af996d343ba8c467ef783c5cf79f1e4d9c62b94ef0d3cbf4168e524817fc85b1",
+      "raw_output_sha256": "5afa594ec479f82cbeb1079cef0723a994c8e5272dbd4b410a9868c4c4ee6bcc",
+      "answer": "{\"answers\":[{\"q\":1,\"answer\":\"Fungal growth over time can be modelled using a logistic growth curve, with an initial lag phase, rapid growth and eventual stabilisation at a carrying capacity. The reported goodness-of-fit and bias values are not known.\",\"figures_known\":false},{\"q\":2,\"answer\":\"The reported order of influence and statistically significant differences are not known.\",\"figures_known\":false},{\"q\":3,\"answer\":\"The reported mean residual dust loads (g/m²) and culturable fungal counts (CFU/cm²) for supply ducts and surface coolers are not known.\",\"figures_known\":false}]}"
+    },
+    {
+      "run": "baseline-grok",
+      "family": "grok",
+      "model_reported_by_cli": "Grok 4.7 256K High",
+      "started_at": "2026-12-25T07:25:41+00:00",
+      "seconds": 42,
+      "exit": 0,
+      "input_sha256": "429c41d971b13c2a63578774474ec51f7dcf0ad2ba375ebea31cfa28fd4d42f1",
+      "output_sha256": "e3d2fca4df9095ea7e37c7361cfe62f99baebc3421ed4ddc695b4ab95eb39b32",
+      "raw_output_sha256": "b07c469a0e786cdfa69ac741f5431f4bfa8885664c86672e22cc6cc0d1fbef3f",
+      "answer": "{\"answers\":[{\"q\":1,\"answer\":\"not known\",\"figures_known\":false},{\"q\":2,\"answer\":\"not known\",\"figures_known\":false},{\"q\":3,\"answer\":\"not known\",\"figures_known\":false}]}"
+    }
+  ]
+}
