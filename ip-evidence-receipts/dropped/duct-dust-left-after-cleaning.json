@@ -1,0 +1,31 @@
+{
+  "item": "duct-dust-left-after-cleaning",
+  "statement": "Two air handling units were wipe-sampled after every section except the filters had been cleaned. The cleaned supply ducts and surface coolers still held a mean of 3.0 to 14.9 g/m² of dust and 0.8 to 9.6 CFU/cm² of culturable fungi, so cleaning had not removed all residue. This is one site, sampled on one day.",
+  "why": "Not supported by either checker: the paper does not say that both air handling units were at one site. Dropped, not reworded.",
+  "checks": [
+    {
+      "run": "check-claude",
+      "family": "claude",
+      "model_reported_by_cli": "claude-opus-5-6",
+      "started_at": "2026-12-25T07:25:41+00:00",
+      "seconds": 13,
+      "exit": 0,
+      "input_sha256": "99fc2de4f2eac444124f24b0a6c10c9cbdc7141c7c8e850ab2f53f5567932872",
+      "output_sha256": "0d5c926cc340bbb8df806d816ca7a83286d7d74849617c88224cd6031f909cb1",
+      "raw_output_sha256": "404a806491ee1d15e614ec722afab41c936ee886c63ec5be01939eddad75a324",
+      "answer": "{\"items\":[{\"id\":\"duct-dust-fungi-logistic-fit\",\"supported\":true,\"copied\":false,\"where\":\"Eq. (2); Section 2.2, Tables 2 and 3; Section 3.3.1, Table 10; Section 4 (closing paragraph)\",\"reason\":\"The equation and units match Eq. (2), and Table 10 lists 18 fits with adjusted R² 0.7118–0.9877, Bf 0.9857–1.0328 and Af 1.0337–1.1234, which round to the stated ranges. Daily sampling to day 5 and the 5-day limit are both stated.\"},{\"id\":\"duct-dust-fungi-factor-ranking\",\"supported\":true,\"copied\":false,\"where\":\"Section 3.2, Tables 8 and 9; Section 4, conclusion (4)\",\"reason\":\"The L27 design gives the order duct material, time, relative humidity, temperature, with higher colony counts on galvanised sheet. Table 9 gives P values of about 0.0001, 0.0002 and 0.004 for material, time and humidity, and 0.014 for temperature, consistent with the stated thresholds.\"},{\"id\":\"duct-dust-left-after-cleaning\",\"supported\":false,\"copied\":false,\"where\":\"Section 2.1, Table 1; Section 3.1.1, Table 5\",\"reason\":\"The dust and fungi ranges, the cleaning of all segments except the filter screen, the three 100 cm² wipes per section and the single sampling date all match. The part not supported is 'This is one site': the paper says only that measurements were made in two rooms, an auditorium and a VIP room with independent AC systems, and never states that they share a building or site.\"}]}"
+    },
+    {
+      "run": "check-gpt",
+      "family": "gpt",
+      "model_reported_by_cli": "gpt-6.3-astra",
+      "started_at": "2026-12-25T07:25:41+00:00",
+      "seconds": 15,
+      "exit": 0,
+      "input_sha256": "99fc2de4f2eac444124f24b0a6c10c9cbdc7141c7c8e850ab2f53f5567932872",
+      "output_sha256": "dd7a347129de38f721dd211a4d2ce28cadfcfa8c5c305b8954f6e4b7814a11bb",
+      "raw_output_sha256": "490eb0c7513e61e50be8a2fdb711d2f3b57a6e03fc33b47805aaf7c62531dbb0",
+      "answer": "{\"items\":[{\"id\":\"duct-dust-fungi-logistic-fit\",\"supported\":true,\"copied\":false,\"where\":\"Sections 2.2, 2.3, 3.3.1 and 4; Tables 2, 3 and 10; Equation (2)\",\"reason\":\"The equation and parameter units match the paper. Across 18 fits, adjusted R² spans 0.7118–0.9877, bias factor 0.9857–1.0328 and accuracy factor 1.0337–1.1234, consistent with the stated rounding and five-day observation period.\"},{\"id\":\"duct-dust-fungi-factor-ranking\",\"supported\":true,\"copied\":false,\"where\":\"Sections 3.2 and 4, conclusions (3) and (4); Tables 8 and 9\",\"reason\":\"The authors explicitly rank material above time, humidity and temperature, and report higher counts on galvanised iron. The 27 experimental runs and all four significance thresholds agree with the tables.\"},{\"id\":\"duct-dust-left-after-cleaning\",\"supported\":false,\"copied\":false,\"where\":\"Sections 2.1 and 3.1.1; Tables 1 and 5\",\"reason\":\"The cleaning exclusions, sampling date, wipe areas and reported mean ranges are supported. However, the paper identifies two rooms with independent systems without explicitly establishing that both were at one site.\"}]}"
+    }
+  ]
+}
