@@ -61,8 +61,8 @@ test('an item with a matching run for each model passes', () => {
   assert.equal(code, 0, out)
   assert.match(out, /1 item\(s\), 2 model run\(s\) matched/)
 })
-test('the committed store passes', () => {
-  const r = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' })
+test('the preserved review store passes', () => {
+  const r = spawnSync(process.execPath, [SCRIPT, '--root', fileURLToPath(new URL('../../source-lawfulness/review/', import.meta.url))], { encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
 })
 test('an item with no receipt fails', () => expectFail({ 'ip-evidence/t/made-up.json': good().item }, /no receipt/))

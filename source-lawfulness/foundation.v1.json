@@ -1,0 +1,106 @@
+{
+  "status": "[UNPROVEN] CARSI Thesis A • Reference Foundation Pack",
+  "atom": "WHEN 2026-12-28 | CHECK validate four snapshots | BECAUSE separate inventory from reuse | PROVE SHA-256 of UTF-8 snapshot only | PER v1 | SCORED consistent-with-method for metadata, cannot-be-determined for full copies | RUNG 1 | SOURCE per receipt. Known-limitation — no germination timing inferred.",
+  "records": [
+    {
+      "snapshot": "WHO guidelines for indoor air quality: dampness and mould | ISBN 9789289041683",
+      "receipt": {
+        "version": 1,
+        "receipt": "WHO-2009-meta-v1",
+        "work": "ISBN 9789289041683",
+        "edition": "index-20261228",
+        "channel": "NCBI-Bookshelf",
+        "origin": "https://www.ncbi.nlm.nih.gov/sites/books/NBK143941/?report=reader",
+        "upstream": [
+          "https://www.ncbi.nlm.nih.gov/sites/books/NBK143941/?report=reader"
+        ],
+        "date": "2026-12-28",
+        "method": "bibliographic lookup",
+        "license": "WHO 2009 copyright. Verify permissions via WHO IRIS.",
+        "terms_sha256": null,
+        "copy_sha256": "dd3cfc7e0e576ccdd815fabc58d9e0c58cf0498f512af291dbe81e61d3095247",
+        "scope": "metadata",
+        "uses": [],
+        "expires": null,
+        "review": "pending"
+      }
+    },
+    {
+      "snapshot": "Indoor mould exposure, asthma and rhinitis | 10.1183/16000617.0137-2017",
+      "receipt": {
+        "version": 1,
+        "receipt": "PMC9489198-meta-v1",
+        "work": "10.1183/16000617.0137-2017",
+        "edition": "index-20261228",
+        "channel": "PubMed",
+        "origin": "https://pubmed.ncbi.nlm.nih.gov/29769295/",
+        "upstream": [
+          "https://pubmed.ncbi.nlm.nih.gov/29769295/"
+        ],
+        "date": "2026-12-28",
+        "method": "bibliographic lookup",
+        "license": "Index only. Obtain PMC9489198 via PMC and verify article terms.",
+        "terms_sha256": null,
+        "copy_sha256": "31f4f43844e34d8fdfeb94b0e0df27ec4795e2e8d00af38536457b1bfbe0c4cd",
+        "scope": "metadata",
+        "uses": [],
+        "expires": null,
+        "review": "pending"
+      }
+    },
+    {
+      "snapshot": "Remediating buildings damaged by dampness and mould | 10.1002/14651858.CD007897.pub3",
+      "receipt": {
+        "version": 1,
+        "receipt": "PMC6769180-meta-v1",
+        "work": "10.1002/14651858.CD007897.pub3",
+        "edition": "index-20261228",
+        "channel": "PMC",
+        "origin": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6769180/",
+        "upstream": [
+          "https://pmc.ncbi.nlm.nih.gov/articles/PMC6769180/"
+        ],
+        "date": "2026-12-28",
+        "method": "bibliographic lookup",
+        "license": "Cochrane 2015 copyright. Check Wiley reuse terms.",
+        "terms_sha256": null,
+        "copy_sha256": "ca9f560773a32f57841daa1a94f2e8dc3498fe600199459f4e24afdcae2274a2",
+        "scope": "metadata",
+        "uses": [],
+        "expires": null,
+        "review": "pending"
+      }
+    },
+    {
+      "snapshot": "Indoor air quality and early detection of mould growth in residential buildings: a case study | 10.14324/111.444/ucloe.000049",
+      "receipt": {
+        "version": 1,
+        "receipt": "UCL-2022-meta-v1",
+        "work": "10.14324/111.444/ucloe.000049",
+        "edition": "index-20261228",
+        "channel": "UCL",
+        "origin": "https://discovery.ucl.ac.uk/id/eprint/10162609/",
+        "upstream": [
+          "https://discovery.ucl.ac.uk/id/eprint/10162609/"
+        ],
+        "date": "2026-12-28",
+        "method": "bibliographic lookup",
+        "license": "Authors 2022. CC BY 4.0, credit authors, link licence, state changes, verify exclusions.",
+        "terms_sha256": null,
+        "copy_sha256": "348e1fac971aeee4754897e7ffbf4dcc9cc0b6489bdb358e1e81a33a0791ac8f",
+        "scope": "metadata",
+        "uses": [],
+        "expires": null,
+        "review": "pending"
+      }
+    }
+  ],
+  "acquire": {
+    "ASTM D7391": "ASTM Compass or ASTM direct",
+    "ASTM D7658": "ASTM Compass or ASTM direct",
+    "ISO 16000": "Select applicable parts and editions individually via ISO or Standards Australia licensed institutional access",
+    "IICRC S520": "IICRC direct",
+    "IICRC S500": "IICRC direct"
+  },
+  "standards_status": "cannot-be-determined • verify edition, entitlement and use before acquisition. No standard text included."
+}

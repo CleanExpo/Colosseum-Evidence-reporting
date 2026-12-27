@@ -34,3 +34,6 @@ After the round-1 review of 92d0ed7 and the discovery sweep of 303037c (25/12/20
 After the round-2 review of b3b2036 (25/12/2026): the store became plain text only. Control 152 pass, 47 mutations, 47 killed, 0 survived. 29 of the 152 tests fail against the b3b2036 check and all pass on this one.
 
 After the discovery sweep of 8543684 (25/12/2026): control 173 pass, 47 mutations, 47 killed, 0 survived. 19 of the 173 tests fail against the 8543684 check and all pass on this one.
+
+## UNI-4342 [UNPROVEN]
+Source rights gate. Six historical items plus six model receipts moved byte-for-byte from 67da84b5 to review only. Independent fixtures failed on base. Empty publishing run stays blocked. Human merge only.

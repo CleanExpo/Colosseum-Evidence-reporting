@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "[UNPROVEN] CARSI acquisition receipt v1",
+  "$comment": "WHEN acquisition | CHECK validate fields and hashes | BECAUSE version identity | PROVE private evidence | PER v1 | SCORED cannot-be-determined without external approval | RUNG 1 | SOURCE CARSI policy. Known-limitation — structure alone confers no rights.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "receipt": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "work": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "edition": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "channel": {
+      "enum": [
+        "NCBI-Bookshelf",
+        "WHO-IRIS",
+        "PubMed",
+        "PMC",
+        "UCL",
+        "publisher",
+        "OA-repository",
+        "institution",
+        "standards-body",
+        "author-authorised"
+      ]
+    },
+    "origin": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "upstream": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "minItems": 1
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "method": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "license": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "terms_sha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "copy_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "scope": {
+      "enum": [
+        "metadata",
+        "excerpt",
+        "full"
+      ]
+    },
+    "uses": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "cite",
+          "atom",
+          "thesis",
+          "corpus",
+          "embed",
+          "train",
+          "export"
+        ]
+      }
+    },
+    "expires": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "review": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "required": [
+    "version",
+    "receipt",
+    "work",
+    "edition",
+    "channel",
+    "origin",
+    "upstream",
+    "date",
+    "method",
+    "license",
+    "terms_sha256",
+    "copy_sha256",
+    "scope",
+    "uses",
+    "expires",
+    "review"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "metadata"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "uses": {
+            "maxItems": 0,
+            "type": "array"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "terms_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "channel": {
+            "not": {
+              "const": "PubMed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

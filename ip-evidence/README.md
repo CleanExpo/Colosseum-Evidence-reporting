@@ -18,3 +18,6 @@ Anything a model states from memory is a lead, not evidence, and cannot enter th
 - Every real item has a receipt at `../ip-evidence-receipts/TOPIC/ID.json`: each model run with the model ID its tool reported, the time, the input and output hashes and the answer. `npm run check:ip-receipts` fails if an item changed after it was checked, or if `verified_by` names a model with no matching run. Items a checker rejected are kept in `../ip-evidence-receipts/dropped/`.
 - Two models agreeing on one paper means "extracted and cross-checked". It is not scientific proof.
 - `_fixtures/` holds fictional items only (ids start `fx-`). Real items come from the harvest, one paper at a time.
+
+## Source rights (UNI-4342)
+Run `npm run check:source-lawfulness` before use. Exit 2 includes empty input and unavailable rights evidence. No publishing on any nonzero exit. Six historical items and their original checks are held under source-lawfulness/review, outside this store. Review records, fixtures and discovery metadata are never inputs. See source-lawfulness/kinase-research.md.

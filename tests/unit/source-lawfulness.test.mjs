@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const guard = fileURLToPath(new URL('../../scripts/check-source-lawfulness.mjs', import.meta.url));
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const json = value => JSON.stringify(value, null, 2) + '\n';
+const origin = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12345/';
+
+function fixture(t, change) {
+  const dir = mkdtempSync(join(tmpdir(), 'lawfulness-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, 'project');
+  const register = join(dir, 'outside.json');
+  const source = { id: '10.1234/test', url: 'https://doi.org/10.1234/test' };
+  const item = { topic: 'topic', id: 'item', source };
+  const copy = sha('synthetic copy');
+  const terms = sha('synthetic terms');
+  const evidence = { source: { ...source }, source_file: { sha256: copy } };
+  const receipt = {
+    version: 1, receipt: 'r1', work: source.id, edition: '1', channel: 'PMC',
+    origin, upstream: [origin], date: '2026-01-01', method: 'download',
+    license: 'CC BY 4.0', terms_sha256: terms, copy_sha256: copy,
+    scope: 'full', uses: ['atom'], expires: null, review: 'approval-1',
+  };
+  const approval = {
+    review: receipt.review, copy_sha256: copy, terms_sha256: terms,
+    uses: ['atom'], audience: 'internal', status: 'approved', obligations_met: true,
+  };
+  const output = {
+    id: 'topic/item', parents: [], receipts: ['r1'], use: 'atom', audience: 'internal',
+  };
+  const manifest = [output];
+  const state = { item, evidence, receipt, approval, output, manifest };
+  change(state);
+  // Bind the actual fixture bytes after each mutation unless testing digest drift.
+  output.sha256 ??= sha(json(item));
+  approval.receipt_sha256 ??= sha(json(receipt));
+  function put(name, value) {
+    const path = join(root, name);
+    mkdirSync(dirname(path), { recursive: true });
+    if (value !== undefined) writeFileSync(path, json(value));
+  }
+  put('ip-evidence/topic/item.json', state.item);
+  put('ip-evidence-receipts/topic/item.json', state.evidence);
+  put('source-lawfulness/manifest.json', manifest);
+  put('source-lawfulness/receipts/v1/r1.json', state.receipt);
+  for (const [file, value] of Object.entries(state.extra || {})) put(file, value);
+  if (state.approval) writeFileSync(register, json([approval]));
+  return spawnSync(process.execPath, [guard, '--root', root, '--register', register],
+    { encoding: 'utf8', timeout: 15000 });
+}
+
+function check(name, expected, change = () => {}) {
+  test(name, t => {
+    const result = fixture(t, change);
+    assert.ifError(result.error);
+    assert.equal(result.status, expected, result.stdout + result.stderr);
+    // A Node startup error also exits with 1. Require the guard's JSON report.
+    JSON.parse(result.stdout);
+  });
+}
+
+check('approved atom with matching evidence', 0);
+check('approved citation', 0, ({ output, receipt, approval }) => {
+  output.use = 'cite';
+  receipt.uses = ['cite'];
+  approval.uses = ['cite'];
+});
+check('unavailable external register', 2, s => { delete s.approval; });
+check('empty inventory and manifest', 2, s => {
+  delete s.item;
+  delete s.evidence;
+  delete s.receipt;
+  s.manifest.length = 0;
+});
+
+const violations = {
+  'unlisted output': s => { s.manifest.length = 0; },
+  'duplicate manifest ID': s => s.manifest.push(s.output),
+  'missing acquisition receipt': s => { delete s.receipt; },
+  'leaf with no receipts': s => { s.output.receipts = []; },
+  'dangling parent': s => s.output.parents.push('topic/absent'),
+  'lineage cycle': s => s.output.parents.push(s.output.id),
+  'different source URL': s => { s.evidence.source.url += '-other'; },
+  'wrong receipt work': s => { s.receipt.work = '10.1234/other'; },
+  'stale output digest': s => { s.output.sha256 = sha('old item'); },
+  'stale receipt approval': s => { s.approval.receipt_sha256 = sha('old receipt'); },
+  'changed evidence copy': s => { s.evidence.source_file.sha256 = sha('other copy'); },
+  'different approved copy': s => { s.approval.copy_sha256 = sha('old copy'); },
+  'different approved terms': s => { s.approval.terms_sha256 = sha('old terms'); },
+  'revoked approval': s => { s.approval.status = 'revoked'; },
+  'unmet obligations': s => { s.approval.obligations_met = false; },
+  'unauthorised audience': s => { s.output.audience = 'public'; },
+  'approval allows citation only': s => { s.approval.uses = ['cite']; },
+  'receipt allows citation only': s => { s.receipt.uses = ['cite']; },
+  'citation-only embedding': s => {
+    s.output.use = 'embed';
+    s.approval.uses = ['cite'];
+    s.receipt.uses = ['cite'];
+  },
+  'discovery metadata': s => { s.receipt.scope = 'metadata'; s.receipt.uses = []; },
+  'expired grant': s => { s.receipt.expires = '2026-01-02'; },
+  'future acquisition': s => { s.receipt.date = '2999-01-01'; },
+  'invalid calendar date': s => { s.receipt.date = '2025-02-29'; },
+  'unknown receipt field': s => { s.receipt.extra = true; },
+  'unapproved origin host': s => { s.receipt.origin = 'https://unknown.invalid/'; },
+  'reversed PMC host': s => { s.receipt.origin = 'https://gov.nih.nlm.ncbi.pmc/'; },
+  'unknown upstream host': s => s.receipt.upstream.push('https://unknown.invalid/'),
+  'indirect shadow source': s => s.receipt.upstream.push('Library Genesis'),
+  'encoded shadow source on approved host': s =>
+    s.receipt.upstream.push(origin + '?via=%53ci%2DHub'),
+  'Unicode shadow source on approved host': s =>
+    s.receipt.upstream.push(origin + '?via=Ｂｏｏｋｓ３'),
+};
+for (const [name, change] of Object.entries(violations)) check(name, 1, change);
+
+function derive(s, kind, grant) {
+  const data = { id: 'derived/one', parents: [s.output.id], receipts: [], audience: 'internal' };
+  s.extra = { [`source-lawfulness/outputs/${kind}/derived/one.json`]: data };
+  s.manifest.push({ ...data, use: kind, sha256: sha(json(data)) });
+  if (grant) {
+    s.approval.uses.push(kind);
+    s.receipt.uses.push(kind);
+  }
+}
+for (const kind of ['cite','thesis','corpus','embed','train','export']) {
+  check(`allowed derivative: ${kind}`, 0, s => derive(s, kind, true));
+  check(`ancestor lacks ${kind} permission`, 1, s => derive(s, kind, false));
+}
+check('undeclared derivative', 1, s => {
+  derive(s, 'export', true);
+  s.manifest.pop();
+});
+check('unknown output category', 1, s => {
+  s.extra = { 'source-lawfulness/outputs/unknown/topic/a.json': {} };
+});
+check('extra active model receipt', 1, s => {
+  s.extra = { 'ip-evidence-receipts/topic/extra.json': s.evidence };
+});
+for (const label of ["Anna's Archive", "Sci-Hub", "LibGen", "PiLiMi", "Z-Library", "Books3"]) {
+  check('reject upstream ' + label, 1, s => { s.receipt.method = 'via ' + label; });
+}

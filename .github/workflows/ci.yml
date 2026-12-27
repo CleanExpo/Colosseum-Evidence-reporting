@@ -35,10 +35,17 @@ jobs:
       - name: Line endings (every tracked text file stored with LF, UNI-3896)
         run: node scripts/unite/check-line-endings.mjs
       - run: npm run test:unit
-      - name: IP evidence primary-source gate (UNI-4120; AI memory is a lead, not evidence)
+      - name: IP evidence primary-source gate (including the live fixtures)
         run: npm run check:ip-evidence
-      - name: IP evidence run receipts (every model named in verified_by has a saved run for the exact item)
-        run: npm run check:ip-receipts
+      - name: Check source rights and archived evidence (UNI-4342)
+        env:
+          APPROVALS: ${{ vars.CARSI_RIGHTS_REGISTER_JSON }}
+        run: |
+          if [ -n "$APPROVALS" ]; then
+            export CARSI_RIGHTS_REGISTER="$RUNNER_TEMP/carsi-rights.json"
+            printf '%s' "$APPROVALS" > "$CARSI_RIGHTS_REGISTER"
+          fi
+          npm run check:source-inventory
       - name: IP evidence gate mutation check (each rule switched off must fail a test)
         run: node scripts/unite/mutate-ip-evidence.mjs
       - name: Done checks C1 (safety-net documents) and C4 (promise map)
