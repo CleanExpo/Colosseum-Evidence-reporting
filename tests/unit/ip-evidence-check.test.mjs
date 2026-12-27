@@ -74,6 +74,11 @@ test('a good fictional store passes and is counted', () => {
   assert.match(out, /_fixtures\/fx-topic\s+2\s+1/)
 })
 
+test('the committed store passes', () => {
+  const r = spawnSync(process.execPath, [SCRIPT, '--root', join(ROOT, 'ip-evidence')], { encoding: 'utf8' })
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
+})
+
 test('the preserved review store passes', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--root', join(ROOT, 'source-lawfulness/review/ip-evidence')], { encoding: 'utf8' })
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)

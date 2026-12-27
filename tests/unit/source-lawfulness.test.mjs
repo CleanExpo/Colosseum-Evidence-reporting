@@ -17,11 +17,15 @@ function fixture(t, change) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const root = join(dir, 'project');
   const register = join(dir, 'outside.json');
-  const source = { id: '10.1234/test', url: 'https://doi.org/10.1234/test' };
-  const item = { topic: 'topic', id: 'item', source };
+  const source = { type: 'doi', title: 'Fictional sample', year: 2020, access: 'open', id: '10.1234/test', url: 'https://doi.org/10.1234/test' };
+  const item = { topic: 'topic', id: 'item', source, kind: 'finding', statement: 'A synthetic test item.',
+    jurisdiction: 'AU', in_model_baseline: false, verified_at: '2026-01-01',
+    verified_by: [{ family: 'human', model: 'reviewer', at: '2026-01-01' }] };
   const copy = sha('synthetic copy');
   const terms = sha('synthetic terms');
-  const evidence = { source: { ...source }, source_file: { sha256: copy } };
+  const evidence = { item: 'item', checked_sha256: sha(JSON.stringify({
+    id: item.id, kind: item.kind, statement: item.statement, quantitative: null,
+  })), source: { ...source }, source_file: { sha256: copy } };
   const receipt = {
     version: 1, receipt: 'r1', work: source.id, edition: '1', channel: 'PMC',
     origin, upstream: [origin], date: '2026-01-01', method: 'download',
@@ -100,9 +104,10 @@ const violations = {
   'approval allows citation only': s => { s.approval.uses = ['cite']; },
   'receipt allows citation only': s => { s.receipt.uses = ['cite']; },
   'citation-only embedding': s => {
-    s.output.use = 'embed';
+    s.output.use = 'cite';
     s.approval.uses = ['cite'];
     s.receipt.uses = ['cite'];
+    derive(s,'embed',false);
   },
   'discovery metadata': s => { s.receipt.scope = 'metadata'; s.receipt.uses = []; },
   'expired grant': s => { s.receipt.expires = '2026-01-02'; },
@@ -112,22 +117,25 @@ const violations = {
   'unapproved origin host': s => { s.receipt.origin = 'https://unknown.invalid/'; },
   'reversed PMC host': s => { s.receipt.origin = 'https://gov.nih.nlm.ncbi.pmc/'; },
   'unknown upstream host': s => s.receipt.upstream.push('https://unknown.invalid/'),
-  'indirect shadow source': s => s.receipt.upstream.push('Library Genesis'),
+  'indirect shadow source': s => s.receipt.upstream.push(origin + 'Library-Genesis'),
   'encoded shadow source on approved host': s =>
-    s.receipt.upstream.push(origin + '?via=%53ci%2DHub'),
+    s.receipt.upstream.push(origin + 'via/%53ci%2DHub'),
   'Unicode shadow source on approved host': s =>
-    s.receipt.upstream.push(origin + '?via=Ｂｏｏｋｓ３'),
+    s.receipt.upstream.push(origin + 'via/Ｂｏｏｋｓ３'),
 };
 for (const [name, change] of Object.entries(violations)) check(name, 1, change);
 
 function derive(s, kind, grant) {
-  const data = { id: 'derived/one', parents: [s.output.id], receipts: [], audience: 'internal' };
-  s.extra = { [`source-lawfulness/outputs/${kind}/derived/one.json`]: data };
-  s.manifest.push({ ...data, use: kind, sha256: sha(json(data)) });
   if (grant) {
     s.approval.uses.push(kind);
     s.receipt.uses.push(kind);
   }
+  const { receipt, work, channel, date, method, license } = s.receipt;
+  const data = { id: 'derived/one', parents: [s.output.id], receipts: [], audience: 'internal',
+    parent_sha256: [sha(json(s.item))],
+    SOURCE: [{ receipt, work, channel, date, method, license, sha256: sha(json(s.receipt)) }] };
+  s.extra = { [`source-lawfulness/outputs/${kind}/derived/one.json`]: data };
+  s.manifest.push({ id: data.id, parents: data.parents, receipts: [], audience: data.audience, use: kind, sha256: sha(json(data)) });
 }
 for (const kind of ['cite','thesis','corpus','embed','train','export']) {
   check(`allowed derivative: ${kind}`, 0, s => derive(s, kind, true));
@@ -146,3 +154,59 @@ check('extra active model receipt', 1, s => {
 for (const label of ["Anna's Archive", "Sci-Hub", "LibGen", "PiLiMi", "Z-Library", "Books3"]) {
   check('reject upstream ' + label, 1, s => { s.receipt.method = 'via ' + label; });
 }
+check('unknown terms cannot grant rights', 1, s => { s.receipt.license = 'Unknown terms'; });
+check('Bookshelf path restricted upstream', 1, s => {
+  s.receipt.upstream.push('https://www.ncbi.nlm.nih.gov/pubmed/123');
+});
+check('unrecognised copy location', 1, s => {
+  s.evidence.source_file.origin = 'https://unlisted.invalid/copy';
+});
+check('root must check statement binding', 1, s => { s.item.statement = 'Changed item.'; });
+check('root must check model runs', 1, s => {
+  s.item.verified_by = ['claude','gpt'].map(family => ({family,model:'test',at:'2026-01-01'}));
+});
+check('root must check dropped history', 1, s => {
+  s.extra = {'ip-evidence-receipts/dropped/item.json': {item:'item'}};
+});
+check('invalid excluded record', 1, s => {
+  s.extra = {'ip-evidence-receipts/dropped/history.json': null};
+});
+check('old export cannot inherit a changed source', 1, s => {
+  derive(s,'export',true);
+  s.receipt.edition = '2';
+});
+check('old export cannot inherit a changed parent', 1, s => {
+  derive(s,'export',true);
+  s.item.jurisdiction = 'NZ';
+});
+check('conflicting citation source', 1, s => {
+  derive(s,'cite',true);
+  const data = Object.values(s.extra)[0];
+  data.SOURCE[0].work = 'different';
+  s.manifest[1].sha256 = sha(json(data));
+});
+for (const side of ['approval','receipt']) {
+  check('ancestor needs export on ' + side, 1, s => {
+    s[side==='approval'?'receipt':'approval'].uses.push('export');
+    derive(s,'export',false);
+  });
+}
+function chain(s, omit) {
+  for (const [key, grant] of Object.entries({receipt:s.receipt,approval:s.approval})) {
+    grant.uses.push('corpus','embed');
+    if (key!==omit) grant.uses.push('export');
+  }
+  derive(s,'corpus',false);
+  const first = Object.values(s.extra)[0];
+  let parent = first;
+  for (const kind of ['embed','export']) {
+    const id = 'derived/' + kind;
+    const node = { ...first, id, parents:[parent.id], parent_sha256:[sha(json(parent))] };
+    s.extra['source-lawfulness/outputs/'+kind+'/'+id+'.json'] = node;
+    s.manifest.push({ id, use:kind, audience:'internal', receipts:[], parents:node.parents, sha256:sha(json(node)) });
+    parent = node;
+  }
+}
+check('all grants across four generations', 0, s => chain(s));
+for (const side of ['receipt','approval'])
+  check('four generations missing export on '+side, 1, s => chain(s,side));

@@ -67,6 +67,8 @@ function host(raw) {
   const u = new URL(raw)
   requireThat(u.protocol==='https:' && !u.username && !u.password && !u.port &&
     clean(raw) && clean(domainToUnicode(u.hostname)) && !u.search && !u.hash, 'ambiguous origin')
+  if (u.hostname==='www.ncbi.nlm.nih.gov')
+    requireThat(/^\/books\/NBK[0-9]+\/?$/.test(u.pathname),'Bookshelf record required')
   return u.hostname
 }
 function verifyArchive(folder) {
@@ -107,6 +109,8 @@ function rights(path, root) {
 }
 function validReceipt(r) {
   const today = new Date().toISOString().slice(0,10)
+  if ([r.license,r.edition,r.method,r.review].some(s=>
+    /\b(unknown|undetermined|pending|unverified|unspecified|none|null|tbd|n\/a)\b/i.test(s))) return false
   return r.scope!=='metadata' && r.date<=today && (!r.expires || r.expires>=today) &&
     channels.get(r.channel)?.includes(host(r.origin)) &&
     r.upstream.every(u=>hosts.has(host(u))) && clean(JSON.stringify(r)) &&
@@ -152,7 +156,13 @@ function check(root, register, inventory) {
   count = items.size
   for (const id of manifest.keys()) if (!items.has(id)) reject('missing output',id)
   for (const path of list(join(root,'ip-evidence-receipts'),true)) {
-    if (!path.startsWith('dropped/') && (!path.endsWith('.json') ||
+    if (path.startsWith('dropped/')) {
+      if (!/^dropped\/[a-z0-9-]+\.json$/.test(path)) { reject('invalid exclusion path'); continue }
+      try {
+        const record=JSON.parse(regular(join(root,'ip-evidence-receipts',path)))
+        if (!record || Array.isArray(record) || typeof record!=='object') reject('invalid exclusion')
+      } catch { reject('invalid exclusion') }
+    } else if ((!path.endsWith('.json') ||
         items.get(path.slice(0,-5))?.type!=='evidence')) reject('orphan model receipt')
   }
   const receipts = new Map()
@@ -198,8 +208,21 @@ function check(root, register, inventory) {
         const r = receipts.get(row.receipts[0])?.r
         requireThat(r && isDeepStrictEqual(data.source,e.source) && data.source.id===r.work &&
           e.source_file.sha256===r.copy_sha256 && clean(JSON.stringify(e.source_file)) &&
+          Object.keys(e.source_file).every(k=>['sha256','what','origin','url','upstream'].includes(k)) &&
+          ['origin','url'].every(k=>!(k in e.source_file) || e.source_file[k]===r.origin) &&
+          (!('upstream' in e.source_file) || isDeepStrictEqual(e.source_file.upstream,r.upstream)) &&
+          (!('what' in e.source_file) || (typeof e.source_file.what==='string' && !e.source_file.what.includes('://'))) &&
           ['doi.org','pubmed.ncbi.nlm.nih.gov',...hosts].includes(host(data.source.url)),'source mismatch')
       } else {
+        const expected = [...refs].sort().map(ref=>{
+          const {r,digest:sha256}=receipts.get(ref)
+          const {receipt,work,channel,date,method,license}=r
+          return {receipt,work,channel,date,method,license,sha256}
+        })
+        requireThat(isDeepStrictEqual(data.SOURCE,expected) &&
+          isDeepStrictEqual(data.parent_sha256,row.parents.map(p=>items.get(p).digest)) &&
+          Object.keys(data).every(k=>['id','parents','receipts','audience','parent_sha256','SOURCE','payload'].includes(k)) &&
+          (!('payload' in data) || typeof data.payload==='string'),'stale derivative')
         requireThat(type===row.use && data.id===id && isDeepStrictEqual(row.parents,data.parents) &&
           isDeepStrictEqual(row.receipts,data.receipts) && data.audience===row.audience,'unbound derivative')
       }
@@ -218,7 +241,7 @@ function check(root, register, inventory) {
     } catch { reject('invalid binding or ancestry',id) }
   }
   for (const ref of receipts.keys()) if (!visited.has(ref)) reject('unbound acquisition','',ref)
-  if (root===realpathSync(repo) && [...items.values()].some(x=>x.type==='evidence')) runOriginalChecks(root)
+  if ([...items.values()].some(x=>x.type==='evidence')) runOriginalChecks(root)
   return approvals ? 0 : 2
 }
 
