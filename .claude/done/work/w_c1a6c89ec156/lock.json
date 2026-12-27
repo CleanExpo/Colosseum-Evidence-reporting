@@ -1,0 +1,13 @@
+{
+  "schema": "done/1",
+  "work_id": "w_c1a6c89ec156",
+  "contract_digest": "f2d7ed84da2b7dd04dd0bde009bdc1bcdffd7bf87fd2cf83215c5484f884330d",
+  "baseline_head": "4b8cb9aa41faf65b4f817b14cb020767d5cd4545",
+  "identity_key": "uni-4120-pmid-42394765@/Volumes/Mini Mini 2T Storage/worktrees/uni-4120-candidate-92d0ed7/.git/worktrees/uni-4120-pmid-42394765",
+  "locked_at_utc": "2026-12-27T10:59:17Z",
+  "criteria_count": 7,
+  "recipe_pins": {
+    "work/w_c1a6c89ec156/criteria-in.json": "c9703ea8e18a5e7f497eaa519d91d879e5155ea20a412dff102d81618aba39a4",
+    "work/w_c1a6c89ec156/proof.mjs": "d32ecf2c53463379deb1ad2d22ce144b3e0da03a5bb6861def95d469807be9eb"
+  }
+}
