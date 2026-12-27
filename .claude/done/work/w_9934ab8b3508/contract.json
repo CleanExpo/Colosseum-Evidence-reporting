@@ -1,0 +1,58 @@
+{
+  "schema": "done/1",
+  "work_id": "w_9934ab8b3508",
+  "version": 2,
+  "supersedes": "w_c1a6c89ec156",
+  "goal": "UNI-4120: paper PMID 42394765 (DOI 10.1002/gch2.70127) read in full, and its four usable findings, each extracted and cross-checked by Claude and GPT, are on one branch for one draft pull request, byte for byte as reviewed; the two existing items unchanged",
+  "created_at_utc": "2026-12-27T11:27:50Z",
+  "identity_key": "uni-4120-pmid-42394765@/Volumes/Mini Mini 2T Storage/worktrees/uni-4120-candidate-92d0ed7/.git/worktrees/uni-4120-pmid-42394765",
+  "baseline_observed": {
+    "head": "f2996fecec16e3e2d74439464ff823c156eb284d",
+    "branch": "uni-4120-pmid-42394765",
+    "dirty_count": 0
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "The evidence store check passes",
+      "recipe": "npm run check:ip-evidence",
+      "timeout": 60
+    },
+    {
+      "id": "C2",
+      "text": "The receipts check passes: each item is the exact text that Claude and GPT checked",
+      "recipe": "npm run check:ip-receipts",
+      "timeout": 60
+    },
+    {
+      "id": "C3",
+      "text": "The four items, their international tag and location note, and every receipt are byte for byte the ones reviewed at f2996fe; only this contract folder is added after it",
+      "recipe": "git diff --exit-code --stat f2996fecec16e3e2d74439464ff823c156eb284d HEAD -- . ':(exclude).claude/done/work/w_9934ab8b3508'",
+      "timeout": 60
+    },
+    {
+      "id": "C4",
+      "text": "Nothing that was on main at 4b8cb9a is changed or removed, so the two existing items are untouched",
+      "recipe": "git diff --exit-code --name-status --no-renames --diff-filter=a 4b8cb9aa41faf65b4f817b14cb020767d5cd4545 HEAD",
+      "timeout": 60
+    },
+    {
+      "id": "C5",
+      "text": "Typecheck passes",
+      "recipe": "npm run typecheck",
+      "timeout": 600
+    },
+    {
+      "id": "C6",
+      "text": "Unit tests pass",
+      "recipe": "npm run test:unit",
+      "timeout": 900
+    },
+    {
+      "id": "C7",
+      "text": "The build passes",
+      "recipe": "npm run build",
+      "timeout": 1500
+    }
+  ]
+}

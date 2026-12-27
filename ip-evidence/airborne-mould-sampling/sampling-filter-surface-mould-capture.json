@@ -1,0 +1,30 @@
+{
+  "id": "sampling-filter-surface-mould-capture",
+  "topic": "airborne-mould-sampling",
+  "kind": "finding",
+  "statement": "Bench chamber, one mould at a time, PET fibre pads as the sampling medium, 28.3 L/min for 3 min. Judged by colonies passing downstream compared with no-filter runs, uncoated pads held about 40% of Aspergillus niger and 27 to 39% of a Cladosporium and Penicillium roqueforti. Pads with a fluorocarbon coating held about 95%, 88% and 94%. Mixed aerosols were not tested.",
+  "source": {
+    "type": "doi",
+    "id": "10.1002/gch2.70127",
+    "url": "https://doi.org/10.1002/gch2.70127",
+    "title": "Surface-Engineered Filters for Wettability-Driven Collection of Airborne Fungal Spores",
+    "year": 2026,
+    "access": "open"
+  },
+  "jurisdiction": "international",
+  "jurisdiction_note": "The paper does not state where the spore sampling runs were done, so this is not tagged AU. The authors are at Flinders University, South Australia, and X-ray facilities at the University of South Australia are acknowledged. Bench work on experimental sampling filters: not yet checked for AU/NZ field sampling.",
+  "in_model_baseline": false,
+  "verified_by": [
+    {
+      "family": "claude",
+      "model": "claude-opus-5-6",
+      "at": "2026-12-27"
+    },
+    {
+      "family": "gpt",
+      "model": "gpt-6.3-astra",
+      "at": "2026-12-27"
+    }
+  ],
+  "verified_at": "2026-12-27"
+}

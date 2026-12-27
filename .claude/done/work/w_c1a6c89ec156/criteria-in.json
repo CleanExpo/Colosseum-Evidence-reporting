@@ -1,0 +1,9 @@
+{"criteria": [
+ {"id": "C1", "text": "The evidence store check passes", "recipe": "npm run check:ip-evidence", "timeout": 60},
+ {"id": "C2", "text": "The receipts check passes: each item is the exact text that Claude and GPT checked", "recipe": "npm run check:ip-receipts", "timeout": 60},
+ {"id": "C3", "text": "Only new evidence, receipt and contract files are added; the two existing items are unchanged", "recipe": "node .claude/done/work/w_c1a6c89ec156/proof.mjs scope", "timeout": 60},
+ {"id": "C4", "text": "Each new item is from this paper, checked by Claude and GPT, records where the work was done, and makes no remediation, occupancy or building-filtration claim", "recipe": "node .claude/done/work/w_c1a6c89ec156/proof.mjs items", "timeout": 60},
+ {"id": "C5", "text": "Typecheck passes", "recipe": "npm run typecheck", "timeout": 600},
+ {"id": "C6", "text": "Unit tests pass", "recipe": "npm run test:unit", "timeout": 900},
+ {"id": "C7", "text": "The build passes", "recipe": "npm run build", "timeout": 1500}
+]}

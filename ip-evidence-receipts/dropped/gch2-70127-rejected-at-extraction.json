@@ -1,0 +1,210 @@
+{
+  "item": "gch2-70127-rejected-at-extraction",
+  "question": "What does this study teach us about reading airborne mould sampling results?",
+  "source": {
+    "type": "doi",
+    "id": "10.1002/gch2.70127",
+    "url": "https://doi.org/10.1002/gch2.70127",
+    "title": "Surface-Engineered Filters for Wettability-Driven Collection of Airborne Fungal Spores",
+    "year": 2026,
+    "access": "open"
+  },
+  "source_file": {
+    "what": "Text given to both models: the article from Europe PMC open XML (PMC13323565) plus the supplement text layer",
+    "sha256": "543282eae59e63f0ab160d56fc170c436b5be731156667daff1c73438898fa0e",
+    "made_from": {
+      "europe_pmc_xml": "77768b04eb3582365f8b85e024ced2723157f4f0c4b805f53c026a7907fc11ed",
+      "supplement_pdf": "26cc9dc157646d615734f590ca330c2fc5a9df88e294064bab75121b03d20613"
+    },
+    "article_pdf_sha256": "da5e4037aa41cba610ea9f051818cbf9a36266cbdeb1dbdc2a086ac1898d0945",
+    "identity": "PMID 42394765, PMCID PMC13323565. Licence CC BY 4.0. No correction, retraction or update notice in Crossref, PubMed or Europe PMC on 2026-12-27."
+  },
+  "extractions": [
+    {
+      "run": "extract-claude",
+      "family": "claude",
+      "model_reported_by_cli": "claude-opus-5-6",
+      "started_at": "2026-12-27T11:05:05+00:00",
+      "seconds": 70,
+      "exit": 0,
+      "input_sha256": "45f56e9871fe403c01b937950af312d8573577c1008fefec8bec265d93cb6cd3",
+      "output_sha256": "9993d848360923f31b5325d50070b495734495ccf0fc42c272338a33f31e4e3d",
+      "raw_output_sha256": "554b00bd651861de51918608c38edd7aa32a4f374dcc5d3f4537b7816d0120c6",
+      "note": "blind extraction; the full answer stays on the machine that ran it"
+    },
+    {
+      "run": "extract-gpt",
+      "family": "gpt",
+      "model_reported_by_cli": "gpt-6.3-astra",
+      "started_at": "2026-12-27T11:05:05+00:00",
+      "seconds": 108,
+      "exit": 0,
+      "input_sha256": "45f56e9871fe403c01b937950af312d8573577c1008fefec8bec265d93cb6cd3",
+      "output_sha256": "c67a9438f363b88534122deccf2ac906e3360f9eb376c5fa31e1ba8806757232",
+      "raw_output_sha256": "f7712b3c38c9fb8b6a42f47b22268d144e5c17267ea5090a98f68244f4fbfce8",
+      "note": "blind extraction; the full answer stays on the machine that ran it"
+    }
+  ],
+  "candidates_not_taken_forward": [
+    {
+      "statement": "A blank result on an uncoated filter can mean the yeast was not caught",
+      "why": "Proposed by Claude. Rejected by the lead: the impactor test found no measurable capture, but Figure 6 shows some of the same yeast washed off uncoated filters, so the filter was not blank."
+    },
+    {
+      "statement": "A fluorocarbon coating raises the washed-off mould count from about 4 to 5 x 10^4 to 2.2 to 2.3 x 10^6 spores/mL",
+      "why": "Proposed by GPT. Rejected by the lead: the gap is far larger than the roughly 40% against 95% capture in the impactor test and the paper does not reconcile the two."
+    },
+    {
+      "statement": "Washed-off yeast counts by coating",
+      "why": "Proposed by GPT. Rejected by the lead for the same reason; the impactor result for the yeast is kept instead."
+    },
+    {
+      "statement": "Spores sit mostly on the inlet face of the filter",
+      "why": "Proposed by both. Rejected by the lead: judged by eye on selected coated filters, with no counts per layer, and colonies still grew downstream."
+    },
+    {
+      "statement": "Edge leakage at the holder lowers the count on a flat membrane",
+      "why": "Proposed by GPT, rejected by Claude. The authors offer leakage as a possible cause and did not test it."
+    },
+    {
+      "statement": "Counts from filter washings are per millilitre of extract, not per cubic metre of air",
+      "why": "Proposed by GPT. Rejected by the lead: a unit in the method, not a finding of the study."
+    },
+    {
+      "statement": "Counts, mass and downstream colonies agree on which coating is best",
+      "why": "Proposed by GPT. Rejected by the lead: adds little to the kept items, and the three differ in size."
+    },
+    {
+      "statement": "The leading coating was the same at 16 nm and 50 nm",
+      "why": "Proposed by GPT. Rejected by the lead: about coating design, not about reading a sampling result."
+    },
+    {
+      "statement": "Pellet mass did not always follow the spore count",
+      "why": "Proposed by GPT. Rejected by the lead: the authors could not rule out loose coating in the mass."
+    }
+  ],
+  "rejected_by_claude": [
+    {
+      "statement": "Coated filters would clean the air better in a building or ventilation system.",
+      "why": "Outside the scope of a bench sampling experiment. No building, ventilation system or room air was tested."
+    },
+    {
+      "statement": "The results show what spore level is safe, or whether a space can be occupied.",
+      "why": "No exposure, health or occupancy outcome was measured."
+    },
+    {
+      "statement": "A finer nominal pore size gives poorer spore capture.",
+      "why": "The 0.3 µm membranes did capture less than the PET filters, but the authors suspect edge leakage, and flow rate and time also differed. They say the absolute values cannot support quantitative conclusions."
+    },
+    {
+      "statement": "A poor filter seal causes spores to be under-counted.",
+      "why": "Offered as a hypothesis to explain low membrane capture. No leak test or sealed comparison is reported."
+    },
+    {
+      "statement": "Coating thickness has no effect on spore capture.",
+      "why": "The paper contradicts itself: pellet mass for the 50 nm octadiene coating suggested a thickness-dependent effect. It also has little bearing on reading a routine result."
+    },
+    {
+      "statement": "Hydrophobic attraction is the proven reason moulds stick to the perfluorooctane coating.",
+      "why": "The mechanism is argued from surface properties and cited work. Adhesion forces and charge were not measured."
+    },
+    {
+      "statement": "Settle plates favour larger spores and fast-growing species can mask slower ones.",
+      "why": "Introduction material cited from other papers, not tested here."
+    },
+    {
+      "statement": "Impaction onto agar detects only viable organisms, and impingers can reduce viability.",
+      "why": "Introduction material cited from other papers, not tested here."
+    },
+    {
+      "statement": "Small spores are under-represented on filters because they bounce off or pass through.",
+      "why": "Cited background. Bounce and size-dependent loss were not isolated in this study."
+    },
+    {
+      "statement": "The coated filters improve monitoring of real indoor air.",
+      "why": "No indoor air was sampled and only single-species aerosols were used. The authors call the work a proof of concept and say mixed-species testing is still needed."
+    },
+    {
+      "statement": "Perfluorooctane-coated filters collect about 50 times more mould than uncoated filters.",
+      "why": "This ratio is not printed in the paper, and the washed-off counts that imply it do not fit the much smaller gap in the impactor capture efficiencies."
+    }
+  ],
+  "rejected_by_gpt": [
+    {
+      "statement": "An airborne mould result gives an unbiased picture of the species present in a building.",
+      "why": "The study used separate single-species chamber challenges and found collection differences between surfaces. It did not test building air or mixed populations."
+    },
+    {
+      "statement": "The measured collection percentages can be used to correct routine airborne mould results.",
+      "why": "The percentages came from particular experimental coatings, organisms, controls and sampling arrangements. No transferable correction factors were validated."
+    },
+    {
+      "statement": "The airborne mould concentrations were approximately 2.2–2.3 × 10⁶ spores/mL.",
+      "why": "Those concentrations describe liquid recovered from filters. The original airborne concentration was not established in those units."
+    },
+    {
+      "statement": "A negative sampling result proves that a fungus was absent.",
+      "why": "The study demonstrated surface-dependent recovery from known fungal sources. It did not establish a general detection limit or validate absence determinations."
+    },
+    {
+      "statement": "PFO is the best sampling surface for all moulds and POX is the best for all yeasts.",
+      "why": "Only three filamentous fungi and one yeast were tested, each separately."
+    },
+    {
+      "statement": "The experiment establishes how different species compete for collection in a mixed airborne sample.",
+      "why": "Mixed-species aerosols were explicitly identified as future work."
+    },
+    {
+      "statement": "Coating thickness has no effect on fungal collection.",
+      "why": "The pellet mass results describe differences associated with thickness. The statistical analysis does not establish equivalence between the two thicknesses."
+    },
+    {
+      "statement": "Filter geometry and airflow direction have no effect on collection.",
+      "why": "The membrane comparison had sealing problems and different sampling protocols. The airflow-direction comparison lacks separately quantified results."
+    },
+    {
+      "statement": "The flat 0.3 µm membrane intrinsically collected fewer spores than PET.",
+      "why": "The authors explicitly withheld quantitative conclusions about intrinsic membrane performance because of possible leakage around the holder."
+    },
+    {
+      "statement": "Airflow alone caused the difference between the no-filter control counts.",
+      "why": "Sampling duration and experimental arrangement also changed."
+    },
+    {
+      "statement": "Seeing no spores on the outlet-facing filter layer proves that none passed through the sampler.",
+      "why": "Downstream culture plates still produced colonies with the preferred coatings in place."
+    },
+    {
+      "statement": "At least 98% of airborne spores were captured.",
+      "why": "The reported recovery percentage concerns extraction of biomass already collected under high-capture conditions."
+    },
+    {
+      "statement": "The correction for multiple particles entering an impactor hole is unnecessary.",
+      "why": "The paper reports a non-significant difference under its own conditions. It does not establish that the correction is unnecessary at other particle loads."
+    },
+    {
+      "statement": "The lower yeast control count proves that R. glutinis aerosolises less readily.",
+      "why": "The lower count was observed, but aerosolisation was not independently measured or separated from other influences on colony formation."
+    },
+    {
+      "statement": "Hydrophobic attraction, hydrogen bonding and electrostatic forces were individually proven to cause the collection differences.",
+      "why": "The authors proposed these mechanisms from surface characterisation, observed collection patterns and prior literature. They did not independently isolate the forces."
+    },
+    {
+      "statement": "The contact angles directly measured the wettability of the sampling fibres and individual airborne spores.",
+      "why": "Coating contact angles were measured on silicon wafers. Fungal droplet behaviour was assessed on mature colonies."
+    },
+    {
+      "statement": "Passive sampling favours large spores, active sampling damages spores and conventional sampling routinely misses small spores.",
+      "why": "These are background statements drawn from earlier publications. This study did not directly compare those sampling approaches."
+    },
+    {
+      "statement": "The coatings improve detection of low-abundance airborne mould or improve molecular test sensitivity.",
+      "why": "The study did not report a detection-limit experiment or downstream molecular analysis results."
+    },
+    {
+      "statement": "The results establish building or HVAC filtration performance, remediation effectiveness, health risk or occupancy safety.",
+      "why": "The experiment evaluated sampling materials in a controlled chamber. None of those outcomes was measured."
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "schema": "done/1",
+  "work_id": "w_c1a6c89ec156",
+  "version": 1,
+  "supersedes": null,
+  "goal": "UNI-4120: paper PMID 42394765 (DOI 10.1002/gch2.70127) read in full, and its usable findings, each extracted and cross-checked by Claude and GPT, are on one branch for one draft pull request; the two existing items unchanged",
+  "created_at_utc": "2026-12-27T10:58:45Z",
+  "identity_key": "uni-4120-pmid-42394765@/Volumes/Mini Mini 2T Storage/worktrees/uni-4120-candidate-92d0ed7/.git/worktrees/uni-4120-pmid-42394765",
+  "baseline_observed": {
+    "head": "4b8cb9aa41faf65b4f817b14cb020767d5cd4545",
+    "branch": "uni-4120-pmid-42394765",
+    "dirty_count": 0
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "The evidence store check passes",
+      "recipe": "npm run check:ip-evidence",
+      "timeout": 60
+    },
+    {
+      "id": "C2",
+      "text": "The receipts check passes: each item is the exact text that Claude and GPT checked",
+      "recipe": "npm run check:ip-receipts",
+      "timeout": 60
+    },
+    {
+      "id": "C3",
+      "text": "Only new evidence, receipt and contract files are added; the two existing items are unchanged",
+      "recipe": "node .claude/done/work/w_c1a6c89ec156/proof.mjs scope",
+      "timeout": 60
+    },
+    {
+      "id": "C4",
+      "text": "Each new item is from this paper, checked by Claude and GPT, records where the work was done, and makes no remediation, occupancy or building-filtration claim",
+      "recipe": "node .claude/done/work/w_c1a6c89ec156/proof.mjs items",
+      "timeout": 60
+    },
+    {
+      "id": "C5",
+      "text": "Typecheck passes",
+      "recipe": "npm run typecheck",
+      "timeout": 600
+    },
+    {
+      "id": "C6",
+      "text": "Unit tests pass",
+      "recipe": "npm run test:unit",
+      "timeout": 900
+    },
+    {
+      "id": "C7",
+      "text": "The build passes",
+      "recipe": "npm run build",
+      "timeout": 1500
+    }
+  ]
+}

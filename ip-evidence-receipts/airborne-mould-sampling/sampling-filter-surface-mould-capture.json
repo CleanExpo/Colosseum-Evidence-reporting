@@ -1,0 +1,131 @@
+{
+  "item": "sampling-filter-surface-mould-capture",
+  "checked_sha256": "ab602ebb821b377335d690633b075c36d8b55d871000966e7b5deb718961365f",
+  "source": {
+    "type": "doi",
+    "id": "10.1002/gch2.70127",
+    "url": "https://doi.org/10.1002/gch2.70127",
+    "title": "Surface-Engineered Filters for Wettability-Driven Collection of Airborne Fungal Spores",
+    "year": 2026,
+    "access": "open"
+  },
+  "source_file": {
+    "what": "Text given to both models: the article from Europe PMC open XML (PMC13323565) plus the supplement text layer",
+    "sha256": "543282eae59e63f0ab160d56fc170c436b5be731156667daff1c73438898fa0e",
+    "made_from": {
+      "europe_pmc_xml": "77768b04eb3582365f8b85e024ced2723157f4f0c4b805f53c026a7907fc11ed",
+      "supplement_pdf": "26cc9dc157646d615734f590ca330c2fc5a9df88e294064bab75121b03d20613"
+    },
+    "article_pdf_sha256": "da5e4037aa41cba610ea9f051818cbf9a36266cbdeb1dbdc2a086ac1898d0945",
+    "identity": "PMID 42394765, PMCID PMC13323565. Licence CC BY 4.0. No correction, retraction or update notice in Crossref, PubMed or Europe PMC on 2026-12-27."
+  },
+  "jurisdiction_evidence": {
+    "tag": "international",
+    "spore_sampling_site_stated": false,
+    "evidence": [
+      {
+        "section": "5.5 and 5.8",
+        "says": "spore runs were in a custom chamber inside a Class II biosafety cabinet; no laboratory, town or country is named"
+      },
+      {
+        "section": "Affiliations",
+        "says": "all seven authors are at Flinders University, Bedford Park, South Australia; one is also at WSP Australia, Adelaide. An address, not a work site"
+      },
+      {
+        "section": "Acknowledgements",
+        "says": "the work used the South Australian node of the Australian National Fabrication Facility (step not given), and X-ray facilities at the University of South Australia. Not the spore runs"
+      }
+    ],
+    "agreed_by": "both blind extractions and both checkers"
+  },
+  "extractions": [
+    {
+      "run": "extract-claude",
+      "family": "claude",
+      "model_reported_by_cli": "claude-opus-5-6",
+      "started_at": "2026-12-27T11:05:05+00:00",
+      "seconds": 70,
+      "exit": 0,
+      "input_sha256": "45f56e9871fe403c01b937950af312d8573577c1008fefec8bec265d93cb6cd3",
+      "output_sha256": "9993d848360923f31b5325d50070b495734495ccf0fc42c272338a33f31e4e3d",
+      "raw_output_sha256": "554b00bd651861de51918608c38edd7aa32a4f374dcc5d3f4537b7816d0120c6",
+      "note": "blind extraction; the full answer stays on the machine that ran it"
+    },
+    {
+      "run": "extract-gpt",
+      "family": "gpt",
+      "model_reported_by_cli": "gpt-6.3-astra",
+      "started_at": "2026-12-27T11:05:05+00:00",
+      "seconds": 108,
+      "exit": 0,
+      "input_sha256": "45f56e9871fe403c01b937950af312d8573577c1008fefec8bec265d93cb6cd3",
+      "output_sha256": "c67a9438f363b88534122deccf2ac906e3360f9eb376c5fa31e1ba8806757232",
+      "raw_output_sha256": "f7712b3c38c9fb8b6a42f47b22268d144e5c17267ea5090a98f68244f4fbfce8",
+      "note": "blind extraction; the full answer stays on the machine that ran it"
+    }
+  ],
+  "checks": [
+    {
+      "run": "check-claude",
+      "family": "claude",
+      "model_reported_by_cli": "claude-opus-5-6",
+      "started_at": "2026-12-27T11:08:04+00:00",
+      "seconds": 32,
+      "exit": 0,
+      "input_sha256": "1abae0074a8a68f5b9142e4bb3a4677410f0b36646c92b3dafc1d263a1b506f7",
+      "output_sha256": "47b7c0785e81b722ac06d818cab54f341618c7432d45deeb47f2def298ada15e",
+      "raw_output_sha256": "3597760b13fa5d47b21003319b1aa79608a15c69a2eb97059787842c57e65e04",
+      "answer": "{\"items\":[{\"id\":\"sampling-filter-surface-mould-capture\",\"supported\":true,\"copied\":false,\"where\":\"Sections 2.6, 4, 5.1.1, 5.8; Figure 9a\",\"reason\":\"The flow rate, time, no-filter comparison and all capture percentages match the PET impactor results, reading the 27–39% range as the uncoated-filter figure given first in the paired NC and POX ranges. The conclusion confirms that only single-species aerosols were used.\"},{\"id\":\"sampling-filter-surface-selects-organism\",\"supported\":true,\"copied\":false,\"where\":\"Sections 2.6, 4, 5.8; Figure 9a\",\"reason\":\"The fluorocarbon coating's 88–95% for the three moulds and lack of measurable yeast capture match the paper, as do the oxazoline coating's 90% for the yeast and 15–46% for Cladosporium and Penicillium. The single-species limit is also stated in the paper.\"},{\"id\":\"impactor-count-flow-and-time\",\"supported\":true,\"copied\":false,\"where\":\"Sections 2.6, 5.8; Figure 9a and 9b\",\"reason\":\"The 63 and 86 CFU control counts and the two flow and time settings match, and the authors do attribute the difference to airflow rate. The methods show that duration also changed from 3 to 30 min, so the caveat that the effects are not separated is a fair inference and is not presented as the authors' own.\"},{\"id\":\"impactor-positive-hole-bench-check\",\"supported\":true,\"copied\":false,\"where\":\"Sections 2.6, 4, 5.8; Figure 9; Figure S9 caption\",\"reason\":\"The paper describes a six-stage impactor, the supplement gives 400 holes, and corrected counts did not differ statistically from uncorrected ones. No-filter counts across both series run from 40 to 86 CFU per plate, and no test on more crowded plates is reported.\"},{\"id\":\"washed-spore-mass-low-biomass\",\"supported\":true,\"copied\":true,\"where\":\"Sections 2.4.2, 4, 5.5, 5.7, 5.7.2; Table S1 caption\",\"reason\":\"The recovery figure, its high-mass condition, the greater variation typically below 0.5 mg and the weighing-precision explanation all match the paper. The wording copies a nine-word run from section 2.4.2: 'mass was well above the 0.1 mg balance precision'.\"}],\"jurisdiction\":{\"tag_right\":true,\"note_accurate\":true,\"reason\":\"Sections 5.5 and 5.8 place the sampling runs in a custom chamber and a Class II biosafety cabinet but name no site, city or country, so not tagging AU is right. The affiliations list every author at Flinders University, South Australia (one also at WSP Australia), and the Acknowledgements credit the X-ray photoelectron spectroscopy facilities at the University of South Australia. The paper reports only bench work and no field sampling, which is consistent with the note's last sentence.\"}}"
+    },
+    {
+      "run": "check-gpt",
+      "family": "gpt",
+      "model_reported_by_cli": "gpt-6.3-astra",
+      "started_at": "2026-12-27T11:08:04+00:00",
+      "seconds": 41,
+      "exit": 0,
+      "input_sha256": "1abae0074a8a68f5b9142e4bb3a4677410f0b36646c92b3dafc1d263a1b506f7",
+      "output_sha256": "6b953d59e3b17f6d127f77ea990b52b9ae2d0ee45fefc10da2aebf1fa29418be",
+      "raw_output_sha256": "38b6e2f8602ef70c68002894a8f6d66f9f79327db04273906f2ca27d68c6e940",
+      "answer": "{\n  \"items\": [\n    {\n      \"id\": \"sampling-filter-surface-mould-capture\",\n      \"supported\": true,\n      \"copied\": false,\n      \"where\": \"Sections 2.6, 4, 5.1.1 and 5.8; Figure 9a\",\n      \"reason\": \"The reported percentages, species order, sampling medium, flow rate and duration match the PET impactor experiments. The conclusion confirms that only individual species were tested.\"\n    },\n    {\n      \"id\": \"sampling-filter-surface-selects-organism\",\n      \"supported\": true,\n      \"copied\": false,\n      \"where\": \"Sections 2.6, 4, 5.1.1 and 5.8; Figure 9a\",\n      \"reason\": \"The reported retention ranges and yeast results match the PET experiments. The preferred coating differed between the three moulds and the yeast, and mixed aerosols remained untested.\"\n    },\n    {\n      \"id\": \"impactor-count-flow-and-time\",\n      \"supported\": true,\n      \"copied\": false,\n      \"where\": \"Sections 2.6 and 5.8; Figures 9a and 9b\",\n      \"reason\": \"Both control counts and their respective sampling conditions match the paper. The authors attribute the difference to airflow, although the simultaneous change in duration prevents isolation of either effect.\"\n    },\n    {\n      \"id\": \"impactor-positive-hole-bench-check\",\n      \"supported\": true,\n      \"copied\": false,\n      \"where\": \"Sections 2.6, 4 and 5.8; Figures 9a, 9b and S9\",\n      \"reason\": \"The paper confirms the impactor specifications, statistical result and control-count range. It reports no separate investigation of the correction at higher colony densities.\"\n    },\n    {\n      \"id\": \"washed-spore-mass-low-biomass\",\n      \"supported\": true,\n      \"copied\": true,\n      \"where\": \"Sections 2.4.2, 4, 5.5, 5.7 and 5.7.2; Table S1 caption\",\n      \"reason\": \"The recovery threshold, balance precision, low-mass variability and authors' explanation are supported. The statement reproduces nine consecutive words from Section 2.4.2 beginning with 'mass was well above'.\"\n    }\n  ],\n  \"jurisdiction\": {\n    \"tag_right\": true,\n    \"note_accurate\": true,\n    \"reason\": \"Sections 5.5 and 5.8 and the captions for Figures S11 and S12 describe the sampling apparatus without identifying its geographical location. The affiliations confirm Flinders University in South Australia, and the acknowledgements identify the University of South Australia X-ray facilities. Section 5.4 identifies a strain source, while Section 4 establishes the controlled experimental scope. None establishes an Australian sampling location or AU/NZ field validation.\"\n  }\n}"
+    }
+  ],
+  "baseline_probes": [
+    {
+      "run": "baseline-claude",
+      "family": "claude",
+      "model_reported_by_cli": "claude-opus-5-6",
+      "started_at": "2026-12-27T11:08:04+00:00",
+      "seconds": 14,
+      "exit": 0,
+      "input_sha256": "eb55a817c0e45c6fcef8bdc4c3faca210970342941ed30105b8f2644e93d06ec",
+      "output_sha256": "7d5b1052687a0e05268cb21118885d03f4212e92bc0c8d3d792914f68225f857",
+      "raw_output_sha256": "c523ed776deedd4a60cd3597f47311eed4de9cbcebb275e710e2c3aeb5393e1c",
+      "answer": "{\"answers\":[{\"q\":1,\"answer\":\"Not known. I cannot recall reported percentages held for Aspergillus niger, Cladosporium or Penicillium roqueforti on either uncoated PET pads or pads with a plasma-deposited fluorocarbon coating.\",\"figures_known\":false},{\"q\":2,\"answer\":\"Not known. I cannot recall reported percentages for Rhodotorula glutinis or for moulds on either the fluorocarbon or the oxazoline coating.\",\"figures_known\":false},{\"q\":3,\"answer\":\"The reported colony counts per plate are not known. Raw counts at the two settings are not directly comparable, because the sampled volumes differ: 28.3 L/min for 3 min is about 85 L, and 17.8 L/min for 30 min is 534 L, roughly 6.3 times more. Counts should first be corrected for positive holes and converted to CFU per cubic metre. Even then, comparison needs caution: the impactor is designed for 28.3 L/min, and a lower flow reduces jet velocity and raises the cut-off diameter (by about 1.26 times at 17.8 L/min, from inverse square-root scaling). Longer sampling can also dry the agar, stress spores, increase colony overlap and span a decay in chamber concentration.\",\"figures_known\":false},{\"q\":4,\"answer\":\"Whether a study reported a statistically significant difference for this range is not known. From the standard positive-hole formula for 400 holes, 40 CFU corrects to about 42 (roughly +5%) and 86 CFU to about 97 (roughly +12%). These are my calculations, not reported results. The shift is smaller than or similar to the Poisson counting uncertainty of a single plate (about 6 at 40 and 9 at 86), so a test with few replicates could easily find no significant difference. The correction is nevertheless a systematic upward adjustment that grows with count, so it should still be applied.\",\"figures_known\":false},{\"q\":5,\"answer\":\"The reported recovery and the reported mass threshold are both not known. As general reasoning only, a balance with 0.1 mg precision has a resolution error of about 10% at 1 mg and 100% at 0.1 mg, before adding the errors from weighing by difference, moisture uptake and wash residues. Recovery figures based on masses around or below a milligram would therefore be doubtful, but this is not a reported cut-off.\",\"figures_known\":false}]}"
+    },
+    {
+      "run": "baseline-gpt",
+      "family": "gpt",
+      "model_reported_by_cli": "gpt-6.3-astra",
+      "started_at": "2026-12-27T11:08:04+00:00",
+      "seconds": 41,
+      "exit": 0,
+      "input_sha256": "eb55a817c0e45c6fcef8bdc4c3faca210970342941ed30105b8f2644e93d06ec",
+      "output_sha256": "cef723ffd40d4f14de04182b1912ed3d89a6b81edc9774ef1281a734fb4f2ad4",
+      "raw_output_sha256": "468e2fd15fa1da855b041bf795b98a38ae787a6a3fe671f7f910603842c7bc78",
+      "answer": "{\"answers\":[{\"q\":1,\"answer\":\"not known\",\"figures_known\":false},{\"q\":2,\"answer\":\"not known\",\"figures_known\":false},{\"q\":3,\"answer\":\"Reported colony counts are not known. Raw counts obtained at different flow rates and sampling durations are not directly comparable.\",\"figures_known\":false},{\"q\":4,\"answer\":\"not known. Statistical significance cannot be established from the count range alone.\",\"figures_known\":false},{\"q\":5,\"answer\":\"Reported recovery percentage and minimum reliable mass are not known.\",\"figures_known\":false}]}"
+    },
+    {
+      "run": "baseline-grok",
+      "family": "grok",
+      "model_reported_by_cli": "Grok 4.7 256K High",
+      "started_at": "2026-12-27T11:08:04+00:00",
+      "seconds": 79,
+      "exit": 0,
+      "input_sha256": "eb55a817c0e45c6fcef8bdc4c3faca210970342941ed30105b8f2644e93d06ec",
+      "output_sha256": "086da0a54cd41a19c33e6da00331ffd74ed338b6e5b323391eef1947089f01ea",
+      "raw_output_sha256": "c192fadb8463fde767b50d3f99fbb24dc0948d257d2f87ba4edf32584557aea5",
+      "answer": "{\"answers\":[{\"q\":1,\"answer\":\"not known\",\"figures_known\":false},{\"q\":2,\"answer\":\"not known\",\"figures_known\":false},{\"q\":3,\"answer\":\"Colony counts not known. Counts taken at different flow rates and sampling times are not directly comparable, because the volume of air sampled and the impactor collection efficiency both change.\",\"figures_known\":false},{\"q\":4,\"answer\":\"not known\",\"figures_known\":false},{\"q\":5,\"answer\":\"not known\",\"figures_known\":false}]}"
+    }
+  ]
+}
