@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -66,7 +66,9 @@ function check(name, expected, change = () => {}) {
     assert.ifError(result.error);
     assert.equal(result.status, expected, result.stdout + result.stderr);
     // A Node startup error also exits with 1. Require the guard's JSON report.
-    JSON.parse(result.stdout);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.exit, expected);
+    if (expected) assert.ok(report.findings.length);
   });
 }
 
@@ -88,7 +90,17 @@ const violations = {
   'unlisted output': s => { s.manifest.length = 0; },
   'duplicate manifest ID': s => s.manifest.push(s.output),
   'missing acquisition receipt': s => { delete s.receipt; },
-  'leaf with no receipts': s => { s.output.receipts = []; },
+  'derivative leaf with no receipts': s => {
+    // No leftover receipt, evidence item or parent can cause a second rejection.
+    const leaf = {id:'leaf/one',parents:[],receipts:[],audience:'internal',
+      parent_sha256:[],SOURCE:[],payload:'Synthetic research note.'};
+    s.manifest.splice(0,1,{id:leaf.id,parents:[],receipts:[],audience:'internal',
+      use:'export',sha256:sha(json(leaf))});
+    s.extra = {'source-lawfulness/outputs/export/leaf/one.json':leaf};
+    delete s.item;
+    delete s.evidence;
+    delete s.receipt;
+  },
   'dangling parent': s => s.output.parents.push('topic/absent'),
   'lineage cycle': s => s.output.parents.push(s.output.id),
   'different source URL': s => { s.evidence.source.url += '-other'; },
@@ -161,7 +173,7 @@ check('Bookshelf path restricted upstream', 1, s => {
 check('unrecognised copy location', 1, s => {
   s.evidence.source_file.origin = 'https://unlisted.invalid/copy';
 });
-check('root must check statement binding', 1, s => { s.item.statement = 'Changed item.'; });
+check('root must check statement binding', 1, s => { s.item.statement = 'The synthetic observation changed after the check.'; });
 check('root must check model runs', 1, s => {
   s.item.verified_by = ['claude','gpt'].map(family => ({family,model:'test',at:'2026-01-01'}));
 });
@@ -210,3 +222,28 @@ function chain(s, omit) {
 check('all grants across four generations', 0, s => chain(s));
 for (const side of ['receipt','approval'])
   check('four generations missing export on '+side, 1, s => chain(s,side));
+
+test('inventory checks archived bytes and dropped history even without active inputs', t => {
+  const root = mkdtempSync(join(tmpdir(), 'archive-custody-'));
+  t.after(() => rmSync(root, {recursive:true, force:true}));
+  const project = dirname(dirname(guard));
+  for (const part of ['review','foundation.v1.json'])
+    cpSync(join(project,'source-lawfulness',part),join(root,'source-lawfulness',part),{recursive:true});
+  writeFileSync(join(root,'source-lawfulness/manifest.json'),'[]\n');
+  const dropped = join(root,'ip-evidence-receipts/dropped');
+  mkdirSync(dropped,{recursive:true});
+  function audit(code, reason) {
+    const result = spawnSync(process.execPath,[guard,'--root',root,'--inventory'],{encoding:'utf8'});
+    assert.equal(result.status,code,result.stdout);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.mode,'inventory');
+    if (reason) assert.equal(report.findings[0].reason,reason);
+    else assert.equal(report.archived,6);
+  }
+  audit(0);
+  writeFileSync(join(dropped,'bad.json'),'{');
+  audit(1,'invalid exclusion');
+  rmSync(join(dropped,'bad.json'));
+  appendFileSync(join(root,'source-lawfulness/review/inventory.json'),' ');
+  audit(1,'invalid input or archive');
+});
