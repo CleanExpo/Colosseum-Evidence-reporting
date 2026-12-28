@@ -159,8 +159,9 @@ function check(root, register, inventory) {
     if (path.startsWith('dropped/')) {
       if (!/^dropped\/[a-z0-9-]+\.json$/.test(path)) { reject('invalid exclusion path'); continue }
       try {
-        const record=JSON.parse(regular(join(root,'ip-evidence-receipts',path)))
-        if (!record || Array.isArray(record) || typeof record!=='object') reject('invalid exclusion')
+        const record=json(regular(join(root,'ip-evidence-receipts',path)))
+        if (!record || Array.isArray(record) || typeof record!=='object' ||
+            record.item!==path.slice('dropped/'.length,-5)) reject('invalid exclusion')
       } catch { reject('invalid exclusion') }
     } else if ((!path.endsWith('.json') ||
         items.get(path.slice(0,-5))?.type!=='evidence')) reject('orphan model receipt')
@@ -202,11 +203,13 @@ function check(root, register, inventory) {
       requireThat(digest===row.sha256 && kinds.includes(row.use) && ['internal','public'].includes(row.audience),'invalid output')
       const refs = lineage(id)
       if (type==='evidence') {
-        requireThat(['atom','cite'].includes(row.use) && data.topic+'/'+data.id===id &&
+        requireThat(row.parents.length===0 && ['atom','cite'].includes(row.use) && data.topic+'/'+data.id===id &&
           row.receipts.length===1 && clean(JSON.stringify(data.source)), 'unbound evidence')
         const e = json(regular(join(root,'ip-evidence-receipts',id+'.json')))
         const r = receipts.get(row.receipts[0])?.r
-        requireThat(r && isDeepStrictEqual(data.source,e.source) && data.source.id===r.work &&
+        requireThat(Object.keys(e).every(k=>['item','checked_sha256','source','source_file','checks','baseline_probes'].includes(k)) &&
+          r && (['doi','pmid'].includes(data.source.type) || data.source.url===r.origin) &&
+          isDeepStrictEqual(data.source,e.source) && data.source.id===r.work &&
           e.source_file.sha256===r.copy_sha256 && clean(JSON.stringify(e.source_file)) &&
           Object.keys(e.source_file).every(k=>['sha256','what','origin','url','upstream'].includes(k)) &&
           ['origin','url'].every(k=>!(k in e.source_file) || e.source_file[k]===r.origin) &&

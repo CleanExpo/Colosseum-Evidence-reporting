@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -87,7 +87,16 @@ check('empty inventory and manifest', 2, s => {
 });
 
 const violations = {
-  'unlisted output': s => { s.manifest.length = 0; },
+  'unlisted output': s => {
+    // Leave the acquisition bound independently, so no orphan can hide an omission.
+    derive(s,'cite',true);
+    const data = Object.values(s.extra)[0];
+    data.parents = [];
+    data.parent_sha256 = [];
+    data.receipts = ['r1'];
+    s.manifest.splice(0,1);
+    Object.assign(s.manifest[0], {parents:[], receipts:['r1'], sha256:sha(json(data))});
+  },
   'duplicate manifest ID': s => s.manifest.push(s.output),
   'missing acquisition receipt': s => { delete s.receipt; },
   'derivative leaf with no receipts': s => {
@@ -121,7 +130,7 @@ const violations = {
     s.receipt.uses = ['cite'];
     derive(s,'embed',false);
   },
-  'discovery metadata': s => { s.receipt.scope = 'metadata'; s.receipt.uses = []; },
+  'discovery metadata': s => { s.receipt.scope = 'metadata'; },
   'expired grant': s => { s.receipt.expires = '2026-01-02'; },
   'future acquisition': s => { s.receipt.date = '2999-01-01'; },
   'invalid calendar date': s => { s.receipt.date = '2025-02-29'; },
@@ -244,6 +253,45 @@ test('inventory checks archived bytes and dropped history even without active in
   writeFileSync(join(dropped,'bad.json'),'{');
   audit(1,'invalid exclusion');
   rmSync(join(dropped,'bad.json'));
-  appendFileSync(join(root,'source-lawfulness/review/inventory.json'),' ');
+  const orphan = join(dropped,'../unexpected');
+  mkdirSync(orphan);
+  writeFileSync(join(orphan,'one.json'),'{}');
+  audit(1,'orphan model receipt');
+  rmSync(orphan,{recursive:true});
+  const archive = join(root,'source-lawfulness/review');
+  const index = join(archive,'inventory.json');
+  const body = JSON.parse(readFileSync(index));
+  const file = join(archive,Object.keys(body)[0]);
+  const bytes = readFileSync(file);
+  appendFileSync(file,' ');
   audit(1,'invalid input or archive');
+  writeFileSync(file,bytes);
+  writeFileSync(join(archive,'extra.json'),'{}');
+  audit(1,'invalid input or archive');
+  rmSync(join(archive,'extra.json'));
+  audit(0);
+  // Reverse key order only: valid canonical JSON, same member hashes, different pinned index.
+  writeFileSync(index,json(Object.fromEntries(Object.entries(body).reverse())));
+  audit(1,'invalid input or archive');
+});
+check('reject conflicting top-level model upstream',1,s=>{s.evidence.upstream=['via LibGen'];});
+check('reject conflicting top-level model origin',1,s=>{s.evidence.origin='https://unlisted.invalid/paper';});
+check('renamed rejection is not a new identity',1,s=>{
+  s.extra={'ip-evidence-receipts/dropped/item-old.json':{item:'item'}};
+});
+function report(s,which) {
+  const url='https://iris.who.int/handle/REPORT-1';
+  Object.assign(s.receipt,{work:'REPORT-1',channel:'WHO-IRIS',origin:url,upstream:[url]});
+  Object.assign(s.item.source,{type:'gov-report',id:'REPORT-1',url:'https://iris.who.int/handle/REPORT-'+which});
+  s.evidence.source={...s.item.source};
+}
+check('report matches acquired location',0,s=>report(s,1));
+check('same host but different report',1,s=>report(s,2));
+check('evidence items are acquisition roots only',1,s=>{
+  const second={...s.item,id:'second',statement:'Another distinct synthetic observation.'};
+  const model={...s.evidence,item:'second',checked_sha256:sha(JSON.stringify({
+    id:second.id,kind:second.kind,statement:second.statement,quantitative:null
+  }))};
+  s.extra={'ip-evidence/topic/second.json':second,'ip-evidence-receipts/topic/second.json':model};
+  s.manifest.push({...s.output,id:'topic/second',parents:['topic/item'],sha256:sha(json(second))});
 });
