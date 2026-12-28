@@ -79,6 +79,11 @@ test('the committed store passes', () => {
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
 })
 
+test('the preserved review store passes', () => {
+  const r = spawnSync(process.execPath, [SCRIPT, '--root', join(ROOT, 'source-lawfulness/review/ip-evidence')], { encoding: 'utf8' })
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
+})
+
 test('an empty store is not a pass (exit 2)', () => {
   const { code, out } = runOn({ 'README.md': '# empty\n' })
   assert.equal(code, 2, out)
