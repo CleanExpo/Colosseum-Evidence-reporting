@@ -1,0 +1,10 @@
+// Evidence map (UNI-3607): public surface. See docs/architecture/evidence-map.md.
+export { readRecords, locateQuote, type EvidenceRecord, type RecordInput } from './records'
+export { calculate } from './arithmetic'
+export { EXPECTED, EXPECTED_BASIS, expectedEvidence, type ExpectedItem } from './expected'
+export { deriveLinks, restingStatements } from './links'
+export { checkMap, assertMap, MapRefusedError, type Issue, type IssueCode } from './check'
+export { connectChecks, type Connected, type ConnectOptions } from './connect'
+export { toMermaid } from './mermaid'
+export { buildMapExport, MAP_EXPORT_NOTICE, MAP_EXPORT_SCHEMA, MAP_EXPORT_VERSION, type MapExport } from './export'
+export type * from './types'
